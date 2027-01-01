@@ -1,13 +1,15 @@
 # Etappe 6: drei weitere Strecken
 
-Stand: Look-Vorschläge liegen vor, Emil entscheidet. Gebaut wird erst nach der Auswahl.
+Stand: Wengen und Schladming sind fahrbar. Für Adelboden liegt eine zweite Runde Look-Vorschläge vor, Emil entscheidet.
 
-- Abfahrt durchs Dorf (Vorbild Wengen): lang, kurvig, eng, Häuser am Pistenrand, einzelne Felsen und Tannen daneben. Looks: A Steingasse, B Chaletdorf, C Grandhotels.
-- Riesenslalom (Vorbild Adelboden): Schneefall, leichter Nebel. Looks: A Gletschertor, B Laternenwald, C Viadukt.
-- Nachtslalom (Vorbild Schladming): Flutlicht. Looks: A Hexenkessel, B Polarlicht, C Lichttunnel.
+- Wengen, Dorfabfahrt (Look A Steingasse, luxuriös): 1800 m, drei Sprünge, Steinhäuser mit Läden, geparkte Autos, Grandhotel als Torhaus.
+- Schladming, Nachtslalom (Look B Polarlicht): 860 m, Kippstangen, Flutlicht, Polarlicht.
+- Adelboden, Riesenslalom mit Schneefall und leichtem Nebel: D Wolkenmeer, E Eissonne, F Felszinnen (`entwuerfe/etappe-6-adelboden-2.jpg`). Die erste Runde wurde abgelehnt.
 
-Bilder: `entwuerfe/etappe-6-*.jpg`. Entwurfscode: `entwuerfe/02-entwurf.js`, nur in der Entwurfsfassung (`node tools/build.mjs <ziel.html>`, Auswahl über `window.skiLook`), nicht im Spiel.
+Läden, Hotel und Autos sind erfunden, keine echten Marken.
 
-Grundlage: `src/03-thema.js` hält Licht, Himmel, Dunst und Form je Strecke; `src/25-himmel.js` rechnet Himmel ohne Foto. Steilklamm behält seine Werte.
+Alle Streckendaten stehen in `src/03-thema.js`. Die Wahl liegt in `ski.strecke`, ein Wechsel lädt die Seite neu. Entwürfe: `entwuerfe/02-entwurf.js`, nur in der Entwurfsfassung (`node tools/build.mjs <ziel.html>`, Auswahl über `window.skiLook`).
 
-Musik: `src/58-musik.js`, zwei Sender, live erzeugt. Nur eigene Stücke und gemeinfreie Melodien.
+Steuerung: Touch-Tasten durch Antippen zweier Tasten tauschbar (`ski.touch`), drei Größen (`ski.touchgroesse`).
+
+Musik: `src/58-musik.js` spielt eigene Dateien vom Gerät. Die erzeugten Sender aus der ersten Fassung sind entfernt.

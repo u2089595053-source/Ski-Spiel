@@ -94,7 +94,7 @@ function renderMirror( renderer, camera, p, n, look ) {
 	renderer.setMRT( mirrorMRT ); renderer.setRenderTarget( mirrorRT ); renderer.setClearColor( 0x000000, 0.5 ); renderer.clear(); renderer.render( scene, mirrorCam ); renderer.setRenderTarget( null ); renderer.setMRT( null ); renderer.setClearColor( 0x000000, 1 );
 }
 // Eis aus der Physik als Karte: wo es glaenzt, rutscht es auch
-const makeIceMap = () => { const W = 72, H = 820, d = new Uint8Array( W * H * 4 ); for ( let j = 0; j < H; j ++ ) for ( let i = 0; i < W; i ++ ) { const u = ( ( i + 0.5 ) / W - 0.5 ) * 36, s = ( j + 0.5 ) * 2, hw = halfWidth( s ); d[ ( j * W + i ) * 4 ] = 255 * pisteIce( u, s ) * sstep( hw, hw - 1.5, Math.abs( u ) ); } const t = new THREE.DataTexture( d, W, H ); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+const makeIceMap = () => { const W = 72, H = Math.ceil( S1 / 2 ), d = new Uint8Array( W * H * 4 ); for ( let j = 0; j < H; j ++ ) for ( let i = 0; i < W; i ++ ) { const u = ( ( i + 0.5 ) / W - 0.5 ) * 36, s = ( j + 0.5 ) * 2, hw = halfWidth( s ); d[ ( j * W + i ) * 4 ] = 255 * pisteIce( u, s ) * sstep( hw, hw - 1.5, Math.abs( u ) ); } const t = new THREE.DataTexture( d, W, H ); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
 function makeSnowMaterial() {
 	const m = new THREE.MeshStandardNodeMaterial( { metalness: 0 } );
@@ -138,7 +138,7 @@ function makeSnowMaterial() {
 			slopeXZ.addAssign( vec2( hx, hz.negate() ).div( 2 * e ).mul( fade ).mul( 1.15 ) );
 			const t = texture( trackRT.texture, p.div( TRACK_SIZE ) ).level( 0 ); fresh.assign( t.r.mul( fade ) ); bermV.assign( t.g.mul( fade ) );
 		} );
-		const ice = smoothstep( 0.30, 0.78, texture( iceMap, vec2( u.div( 36 ).add( 0.5 ), s.div( 1640 ) ) ).level( 0 ).r.add( N( vec2( u.mul( 0.11 ), s.mul( 0.03 ) ) ).b.sub( 0.5 ).mul( 0.5 ) ) ).mul( piste );
+		const ice = smoothstep( 0.30, 0.78, texture( iceMap, vec2( u.div( 36 ).add( 0.5 ), s.div( ( 2 * Math.ceil( S1 / 2 ) ) ) ) ).level( 0 ).r.add( N( vec2( u.mul( 0.11 ), s.mul( 0.03 ) ) ).b.sub( 0.5 ).mul( 0.5 ) ) ).mul( piste );
 		return vec4( slopeXZ, groove.min( 1 ).mul( 0.6 ).add( fresh ).min( 1 ), ice.mul( 0.8 ).sub( bermV.mul( 0.5 ) ).max( 0 ) );
 	} )().toVar( 'snowSurf' );
 

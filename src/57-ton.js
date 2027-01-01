@@ -18,6 +18,7 @@ function makeSound( ctx ) {
 	const burst = ( f, len, vol, type = 'lowpass' ) => { const s = ctx.createBufferSource(), q = filter( type, f ), g = gain( 0 ), t = ctx.currentTime; s.buffer = hiss; g.gain.setValueAtTime( vol, t ); g.gain.exponentialRampToValueAtTime( 0.0001, t + len ); s.connect( q ).connect( g ).connect( out ); s.start( t, Math.random() * 2, len + 0.02 ); };
 	let armed = true; const cut = ( vol, edge ) => { const s = ctx.createBufferSource(), f = filter( 'bandpass', 1400, 1.6 ), g = gain( 0 ), t = ctx.currentTime; s.buffer = hiss; f.frequency.setValueAtTime( 1400, t ); f.frequency.exponentialRampToValueAtTime( 5600, t + 0.16 ); g.gain.setValueAtTime( 0.0001, t ); g.gain.exponentialRampToValueAtTime( vol, t + 0.05 ); g.gain.exponentialRampToValueAtTime( 0.0001, t + 0.34 ); s.connect( f ).connect( g ).connect( edgePan ); s.start( t, Math.random() * 3, 0.36 ); };
 	const CUES = {
+		stange: () => { tone( 310, 0, 0.07, 0.20, 'triangle', 190 ); burst( 2400, 0.05, 0.28, 'bandpass' ); },
 		tick: () => tone( 620, 0, 0.16, 0.30 ), los: () => tone( 930, 0, 0.5, 0.34 ),
 		tor: () => { tone( 1175, 0, 0.16, 0.11 ); tone( 1568, 0.06, 0.24, 0.11 ); }, verpasst: () => { tone( 233, 0, 0.2, 0.26, 'triangle' ); tone( 175, 0.15, 0.34, 0.26, 'triangle' ); },
 		ziel: () => [ 523, 659, 784, 1047 ].forEach( ( f, i ) => tone( f, i * 0.11, i === 3 ? 1.3 : 0.5, 0.2 ) ),

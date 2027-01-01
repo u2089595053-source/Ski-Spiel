@@ -5,10 +5,10 @@ const PHYS = {
 	turnSlow: 1.55, turnFast: 0.84, // Drehrate (rad/s) langsam / schnell
 	grip: 27, gripIce: 15, // groesste Querbeschleunigung
 	glide: 0.030, glideIce: 0.016, glideDeep: 0.16, drag: 0.0041, dragTuck: 0.0019, edgeDrag: 0.9, longCarve: 2.6, scrub: 10,
-	jump: 3.3, jumpLip: 5.0, crashImpact: 11.5, crashAngle: 1.0, maxYaw: 1.25
+	jump: 3.3, jumpLip: 5.0, crashImpact: 11.5, crashAngle: 1.0, maxYaw: 1.25, ...THEME.phys
 };
 // Eis: rund um die Klamm grosse Flaechen, sonst nur wenige kleine
-const iceRich = s => sstep( 790, 830, s ) * ( 1 - sstep( 1010, 1045, s ) ), ICE_RARE = 0.20;
+const iceRich = s => THEME.walls ? 0 : sstep( 790, 830, s ) * ( 1 - sstep( 1010, 1045, s ) ), ICE_RARE = 0.20;
 const pisteIce = ( u, s ) => sstep( 0.60, 0.74, vnoise( u * 0.19 + 2.2, s * 0.054 + 7 ) - ICE_RARE * ( 1 - iceRich( s ) ) ) * sstep( 17, 13, Math.abs( u ) );
 
 function newRun( s = RUN0, v = 6 ) {
@@ -116,15 +116,18 @@ function obstaclesStep( p ) {
 
 // ---------- Ideallinie und einfacher Testfahrer ----------
 // Torlauf-Abschnitte: [Anfang, Wellenlaenge, Tore]. Je schneller die Stelle, desto weiter stehen die Tore auseinander.
-const AMP = 7, ZONES = [ [ 15, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
+const AMP = 7, ZONES = THEME.gates ? [] : [ [ 15, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
 const zoneEnv = ( [ a, w, n ], s ) => sstep( a, a + 0.22 * w, s ) * ( 1 - sstep( a + ( n / 2 - 0.22 ) * w, a + n / 2 * w, s ) );
-const carveEnv = s => ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
-const lateral = s => ZONES.reduce( ( m, z ) => m + AMP * zoneEnv( z, s ) * Math.sin( ( s - z[ 0 ] ) * TAU / z[ 1 ] ), 0 );
+const carveEnv = s => THEME.gates ? ( gates.some( g => g.s > s - 15 && g.s < s + 15 ) ? 1 : 0 ) : ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
+// eigene Torliste: weicher Bogen von Tormitte zu Tormitte
+const lateral = s => { if ( ! THEME.gates ) return zoneLateral( s ); const g = THEME.gates, i = g.findIndex( q => q[ 0 ] > s ); if ( i < 0 ) return g.length ? g.at( - 1 )[ 1 ] * ( 1 - sstep( 0, 40, s - g.at( - 1 )[ 0 ] ) ) : 0; const [ s0, c0 ] = i ? g[ i - 1 ] : [ g[ 0 ][ 0 ] - 30, 0 ], [ s1, c1 ] = g[ i ]; return lerp( c0, c1, 0.5 - 0.5 * Math.cos( Math.PI * clampN( ( s - s0 ) / ( s1 - s0 ), 0, 1 ) ) ); };
+const zoneLateral = s => ZONES.reduce( ( m, z ) => m + AMP * zoneEnv( z, s ) * Math.sin( ( s - z[ 0 ] ) * TAU / z[ 1 ] ), 0 );
 // Wege um die Hindernisse
-const DODGE = [ [ 690, 5.2, 20 ], [ 731, 1.2, 16 ], [ 1330, - 3.6, 18 ], [ 1368, 1.0, 16 ] ], dodge = s => DODGE.reduce( ( m, [ c, a, w ] ) => m + a * bump( s, c, w ), 0 );
+const DODGE = THEME.hazards ? [] : [ [ 690, 5.2, 20 ], [ 731, 1.2, 16 ], [ 1330, - 3.6, 18 ], [ 1368, 1.0, 16 ] ], dodge = s => DODGE.reduce( ( m, [ c, a, w ] ) => m + a * bump( s, c, w ), 0 );
 // Tor = zwei gleiche Fahnen, dazwischen durch. u = innere Fahne, w = Breite nach aussen
 const gates = []; for ( const [ a, w, n ] of ZONES ) for ( let k = 0; k < n; k ++ ) { const sd = k % 2 ? - 1 : 1, s = a + w * ( 0.25 + k * 0.5 ), u = AMP - 2.6; gates.push( { s, u: sd * u, side: sd, w: Math.min( 8, halfWidth( s ) - 1 - u ) } ); }
-const BOT = { near: 7.4, look: 0.58, wide: 1.60, edge: 0.07, slip: 0.08, gain: 5.3 };
+for ( const [ s, c, w ] of THEME.gates ?? [] ) { const sd = Math.sign( c ), u = sd * Math.abs( c ) - sd * w / 2; gates.push( { s, u, side: sd, w } ); }
+const BOT = { near: 7.4, look: 0.58, wide: 1.60, edge: 0.07, slip: 0.08, gain: 5.3, ...THEME.bot };
 function botInput( p ) {
 	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide + dodge( p.s + L ) * 1.15 - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
  return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3 && carveEnv( p.s + 45 ) < 0.3 && Math.abs( dodge( p.s + 15 ) ) < 0.4, jump: false };

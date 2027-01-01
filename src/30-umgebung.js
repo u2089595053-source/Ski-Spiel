@@ -81,7 +81,7 @@ function farSpruceGeometry() {
 }
 
 const isClear = ( x, s, r ) => ( ! THEME.clear || THEME.clear( x - centerX( s ), s ) ) && hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
-const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 }, { s: 1566, u: 37 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
+const hutSpots = ( THEME.huts ? THEME.huts.map( ( [ s, u ] ) => ( { s, u } ) ) : [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 }, { s: 1566, u: 37 } ] ).map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
 
 const treeGroups = []; let farForest = null;
 function updateTreeLod( s ) {
@@ -94,6 +94,7 @@ function addTrees() {
 	const t = texture( branch ), ao = attribute( 'color', 'vec3' ), dist = length( cameraPosition.sub( positionWorld ) );
 	const snowy = smoothstep( 0.25, 0.6, t.g );
 	mat.colorNode = vec4( t.rgb.mul( mix( ao.mul( 0.95 ), vec3( 1 ), snowy.mul( 0.55 ) ) ), t.a.mul( dist.mul( 0.012 ).add( 1 ) ) );
+	if ( THEME.rime ) mat.colorNode = vec4( mix( mat.colorNode.rgb, vec3( 0.86, 0.91, 0.96 ).mul( ao.r.mul( 0.5 ).add( 0.5 ) ), THEME.rime ), mat.colorNode.a ); // Raureif
 	mat.aoNode = ao.r;
 	const back = pow( max( dot( normalize( positionWorld.sub( cameraPosition ) ), U.sun ), 0 ), 3 );
 	mat.emissiveNode = mix( vec3( 0.05, 0.07, 0.02 ), vec3( 0.55, 0.40, 0.28 ), snowy ).mul( back ).mul( ao.r ).mul( 0.5 * THEME.spark );
@@ -105,12 +106,12 @@ function addTrees() {
 	const q = new THREE.Quaternion(), E = new THREE.Euler();
 	const mtx = ( x, y, s, h, w ) => new THREE.Matrix4().compose( new THREE.Vector3( x, y, - s ), q.setFromEuler( E.set( ( R() - 0.5 ) * 0.06, R() * TAU, ( R() - 0.5 ) * 0.06 ) ), new THREE.Vector3( h * w, h, h * w ) );
 	const wells = [];
-	for ( let i = 0; i < 10500; i ++ ) {
-		const s = i < 5200 ? lerp( - 60, 775, R() ) : lerp( 775, S1 - 5, R() ), side = R() < 0.56 ? - 1 : 1, a = 3.5 + Math.pow( R(), 1.35 ) * 98, u = side * ( halfWidth( s ) + a ), x = centerX( s ) + u;
+	for ( let i = 0; i < ( THEME.end ? 6.2 * S1 : 10500 ); i ++ ) {
+		const s = THEME.end ? lerp( - 60, S1 - 5, R() ) : i < 5200 ? lerp( - 60, 775, R() ) : lerp( 775, S1 - 5, R() ), side = R() < 0.56 ? - 1 : 1, a = 3.5 + Math.pow( R(), 1.35 ) * 98, u = side * ( halfWidth( s ) + a ), x = centerX( s ) + u;
 		let dens = sstep( 0.36, 0.60, fbm( x * 0.021 + ( side > 0 ? 60 : 0 ), s * 0.017, 2 ) );
 		// rechts Luecken lassen, damit Abendsonne auf die Piste faellt
 		if ( side > 0 ) dens = 0.10 + 0.9 * sstep( 0.30, 0.46, vnoise( s * 0.021, 3.3 ) );
-		if ( R() > dens || ! isClear( x, s, 13 ) || a < 11 * gorge( s ) || ( Math.abs( s - RUN1 ) < 14 && a < 9 ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
+		if ( R() > dens * ( a < 40 ? THEME.trees ?? 1 : 1 ) || ! isClear( x, s, 13 ) || a < 11 * gorge( s ) || ( Math.abs( s - RUN1 ) < 14 && a < 9 ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
 		const min2 = a < 45 ? 3.1 : 3.9;
 		if ( wells.some( w => Math.abs( w[ 1 ] - s ) < min2 && Math.hypot( w[ 0 ] - x, w[ 1 ] - s ) < min2 ) ) continue;
 		wells.push( [ x, s ] ); if ( a < 72 ) addObstacle( x, s, 0.42 );
@@ -170,15 +171,15 @@ function addRocks() {
 		for ( let i = 0; i < p.count; i ++ ) { d.copy( cache.get( key( i ) ) ).normalize(); nn.setXYZ( i, d.x, d.y, d.z ); }
 		const list = [];
 		for ( let i = 0; i < 26; i ++ ) {
-			const cluster = [ 120, 285, 345, 540, 610 ][ R() * 5 | 0 ], s = cluster + ( R() - 0.5 ) * 34, side = cluster === 345 || R() < 0.6 ? - 1 : 1, x = centerX( s ) + side * ( halfWidth( s ) + 5 + R() * 14 ), r = 0.8 + R() * R() * 4.2;
+			const cluster = THEME.rocks ? THEME.rocks[ R() * THEME.rocks.length | 0 ] : [ 120, 285, 345, 540, 610 ][ R() * 5 | 0 ], s = cluster + ( R() - 0.5 ) * 34, side = cluster === 345 || R() < 0.6 ? - 1 : 1, x = centerX( s ) + side * ( halfWidth( s ) + 5 + R() * 14 ), r = 0.8 + R() * R() * 4.2;
 			list.push( new THREE.Matrix4().compose( ( addObstacle( x, s, r * 0.95 ), new THREE.Vector3( x, groundHeight( x, s ) + r * 0.12, - s ) ), new THREE.Quaternion().setFromEuler( new THREE.Euler( R() * 0.5, R() * TAU, R() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
 		}
 		// Felsen der unteren Haelfte, in der Klamm und auf der Piste (eigener Zufall, damit oben alles bleibt, wie es war)
 		const Q = makeRandom( 50 + v ), low = [], rock = ( x, s, r, sink = 0.12 ) => low.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) + r * sink, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( Q() * 0.5, Q() * TAU, Q() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
-		for ( let i = 0; i < 20; i ++ ) { const s = [ 830, 1045, 1180, 1345, 1400 ][ Q() * 5 | 0 ] + ( Q() - 0.5 ) * 30, x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + 6 + Q() * 14 ), r = 0.8 + Q() * Q() * 4; addObstacle( x, s, r * 0.95 ); rock( x, s, r ); }
-		for ( let i = 0; i < 22; i ++ ) { const s = lerp( 866, 1006, Q() ), x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + ( i % 3 ? 2.9 + Q() * 0.7 : 9 + Q() * 5 ) ); rock( x, s, 0.7 + Q() * ( i % 3 ? 0.7 : 1.8 ), - 0.25 ); }
+		if ( ! THEME.rocks ) for ( let i = 0; i < 20; i ++ ) { const s = [ 830, 1045, 1180, 1345, 1400 ][ Q() * 5 | 0 ] + ( Q() - 0.5 ) * 30, x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + 6 + Q() * 14 ), r = 0.8 + Q() * Q() * 4; addObstacle( x, s, r * 0.95 ); rock( x, s, r ); }
+		if ( ! THEME.rocks ) for ( let i = 0; i < 22; i ++ ) { const s = lerp( 866, 1006, Q() ), x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + ( i % 3 ? 2.9 + Q() * 0.7 : 9 + Q() * 5 ) ); rock( x, s, 0.7 + Q() * ( i % 3 ? 0.7 : 1.8 ), - 0.25 ); }
 		HAZARDS.filter( h => h.r ).forEach( ( h, i ) => { if ( i === v ) rock( centerX( h.s ) + h.u, h.s, h.r, 0.2 ); } );
-		for ( const part of [ list, low ] ) { const im = new THREE.InstancedMesh( g, mat, part.length ); part.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im ); }
+		for ( const part of [ list, low ] ) { if ( ! part.length ) continue; const im = new THREE.InstancedMesh( g, mat, part.length ); part.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im ); }
 	}
 }
 
@@ -207,7 +208,7 @@ function addNets() {
 	const pm = new THREE.MeshStandardNodeMaterial( { roughness: 0.45 } ); pm.colorNode = mix( vec3( 0.90, 0.28, 0.04 ), vec3( 0.9 ), step( 0.86, positionGeometry.y ) );
 	const im = new THREE.InstancedMesh( pg, pm, poles.length ); poles.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add( im );
 	// Randstangen
-	const edge = []; for ( let s = 0; s < 1590; s += 14 ) for ( const sd of [ - 1, 1 ] ) { const x = centerX( s ) + sd * ( halfWidth( s ) - 0.4 ); edge.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) - 0.1, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( ( R() - 0.5 ) * 0.1, 0, ( R() - 0.5 ) * 0.1 ) ), new THREE.Vector3( 0.7, 1.35, 0.7 ) ) ); }
+	const edge = []; for ( let s = 0; s < RUN1 + 90; s += 14 ) if ( ! THEME.town || THEME.town( s ) < 0.1 ) for ( const sd of [ - 1, 1 ] ) { const x = centerX( s ) + sd * ( halfWidth( s ) - 0.4 ); edge.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) - 0.1, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( ( R() - 0.5 ) * 0.1, 0, ( R() - 0.5 ) * 0.1 ) ), new THREE.Vector3( 0.7, 1.35, 0.7 ) ) ); }
 	const ie = new THREE.InstancedMesh( pg, pm, edge.length ); edge.forEach( ( M, i ) => ie.setMatrixAt( i, M ) ); ie.castShadow = ie.receiveShadow = true; ie.frustumCulled = false; scene.add( ie );
 }
 function addGates( list ) {
@@ -233,17 +234,17 @@ function addGates( list ) {
 
 // ---------- Start- und Zielbogen: breiter Balken, flache Beine laufen nach unten schraeg nach innen ----------
 const peaks = ( g, x, y, w, h ) => { g.beginPath(); [ [ 0, 1 ], [ 0.3, 0.3 ], [ 0.4, 0.5 ], [ 0.6, 0 ], [ 1, 1 ], [ 0.72, 1 ], [ 0.6, 0.62 ], [ 0.5, 0.82 ], [ 0.42, 0.72 ], [ 0.3, 1 ] ].forEach( ( [ a, b ], i ) => g[ i ? 'lineTo' : 'moveTo' ]( x + a * w, y + b * h ) ); g.closePath(); g.fill(); };
-const ARCH = { side: 0x8c1434, glow: 0.45, paint( g, W, H, B ) { const f = g.createLinearGradient( 0, 0, W, 0 ); f.addColorStop( 0, '#a3123f' ); f.addColorStop( 0.5, '#e2361d' ); f.addColorStop( 1, '#f58a1f' ); g.fillStyle = f; g.fillRect( 0, 0, W, H ); g.fillStyle = '#5a0d2e66'; g.beginPath(); g.moveTo( 0, B ); for ( let i = 0; i <= 60; i ++ ) g.lineTo( i / 60 * W, B * ( 0.95 - 0.62 * vnoise( i * 0.55, 4 ) * ( i % 2 ? 1 : 0.55 ) ) ); g.lineTo( W, B ); g.fill(); } };
+const ARCH = { side: THEME.archSide ?? 0x8c1434, glow: 0.45, paint( g, W, H, B ) { const f = g.createLinearGradient( 0, 0, W, 0 ); f.addColorStop( 0, THEME.arch?.[ 0 ] ?? '#a3123f' ); f.addColorStop( 0.5, THEME.arch?.[ 1 ] ?? '#e2361d' ); f.addColorStop( 1, THEME.arch?.[ 2 ] ?? '#f58a1f' ); g.fillStyle = f; g.fillRect( 0, 0, W, H ); g.fillStyle = THEME.arch ? '#00000044' : '#5a0d2e66'; g.beginPath(); g.moveTo( 0, B ); for ( let i = 0; i <= 60; i ++ ) g.lineTo( i / 60 * W, B * ( 0.95 - 0.62 * vnoise( i * 0.55, 4 ) * ( i % 2 ? 1 : 0.55 ) ) ); g.lineTo( W, B ); g.fill(); } };
 function addArches() {
 	// W: Breite oben, H: Hoehe, B: Balkenhoehe, lean: wie weit die Beine nach innen laufen
 	const arch = ( s, W, H, B, lean, label ) => {
 		const X = W / 2, top = B * 1.25, foot = B * 0.8, px = 3072 / W, [ c, g ] = canvas( 3072, Math.round( H * px ) ), b = B * px; ARCH.paint( g, 3072, c.height, b );
 		g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; const font = k => `italic 900 ${ k }px "Avenir Next", "Arial Black", Arial, sans-serif`;
-		g.font = font( b * 0.62 ); g.fillText( 'STEILKLAMM', 1536, b * 0.5 ); const half = g.measureText( 'STEILKLAMM' ).width / 2; g.font = font( b * 0.5 );
+		g.font = font( b * 0.62 ); g.fillText( THEME.name.toUpperCase(), 1536, b * 0.5 ); const half = g.measureText( THEME.name.toUpperCase() ).width / 2; g.font = font( b * 0.5 );
 		for ( const d of [ - 1, 1 ] ) { const at = 1536 + d * ( half + 1536 ) / 2; g.fillText( label, at, b * 0.5 ); }
 		for ( const d of [ - 1, 1 ] ) { // Beine: Bergzeichen und Schriftzug laengs
 			const y0 = b * 1.15, y1 = c.height * 0.84, mid = y => 1536 + d * px * ( X - lean * y / c.height - lerp( top, foot, y / c.height ) / 2 ); peaks( g, mid( y0 + b * 0.3 ) - b * 0.36, y0, b * 0.72, b * 0.5 );
-			const m = ( y0 + b * 0.75 + y1 ) / 2, L = y1 - y0 - b * 0.9; g.save(); g.translate( mid( m ), m ); g.rotate( - Math.PI / 2 + d * Math.atan( ( lean - ( top - foot ) / 2 ) / H ) ); let k = b * 0.42; g.font = font( k ); k *= Math.min( 1, L / g.measureText( 'STEILKLAMM' ).width ); g.font = font( k ); g.fillText( 'STEILKLAMM', 0, 0 ); g.restore();
+			const m = ( y0 + b * 0.75 + y1 ) / 2, L = y1 - y0 - b * 0.9; g.save(); g.translate( mid( m ), m ); g.rotate( - Math.PI / 2 + d * Math.atan( ( lean - ( top - foot ) / 2 ) / H ) ); let k = b * 0.42; g.font = font( k ); k *= Math.min( 1, L / g.measureText( THEME.name.toUpperCase() ).width ); g.font = font( k ); g.fillText( THEME.name.toUpperCase(), 0, 0 ); g.restore();
 		}
 		const tex = new THREE.CanvasTexture( c ); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
 		const sh = new THREE.Shape(), t = B / H; // innere Ecke unter dem Balken

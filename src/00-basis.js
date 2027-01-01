@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, float, vec2, vec3, vec4, uniform, attribute, varying, texture, uv, mix, step, clamp,
-	dot, normalize, length, max, min, abs, pow, exp, sin, cos, fract, floor, sqrt, sign, select,
+	dot, normalize, length, max, min, abs, acos, pow, exp, sin, cos, fract, floor, sqrt, sign, select,
 	positionWorld, positionGeometry, positionLocal, normalWorld, normalWorldGeometry, normalGeometry, cameraPosition, cameraViewMatrix,
 	cameraProjectionMatrix, pass, screenUV, renderOutput, frontFacing, getViewPosition,
 	getScreenPositionFromClip, lightShadowMatrix, fwidth, log2, atan, asin, fog, mrt, output, rtt

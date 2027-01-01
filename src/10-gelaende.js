@@ -1,6 +1,6 @@
 // ---------- Streckenverlauf. s = Meter bergab (Welt-z = -s), u = seitlicher Abstand zur Mittellinie ----------
-const S0 = - 100, S1 = 1640, RUN0 = - 12, RUN1 = 1500; // Start 50 m vor dem ersten Tor
-const DL = 900; // um so viel rueckt die ferne Landschaft talwaerts
+const S0 = - 100, RUN0 = - 12, RUN1 = THEME.end ?? 1500, S1 = RUN1 + 140; // Start 50 m vor dem ersten Tor
+const DL = RUN1 - 600; // um so viel rueckt die ferne Landschaft talwaerts
 const slopeAt = s => THEME.slope ? THEME.slope( s ) : 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
 const profile = ( () => {
 	const n = 7200, off = 900, t = new Float32Array( n ); let y = 0;
@@ -15,7 +15,7 @@ const profile = ( () => {
 } )();
 const centerX = s => THEME.center ? THEME.center( s ) : trackX( s ), trackX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
 // Klamm: enge Felsschlucht
-const GORGE = [ 850, 890, 980, 1020 ], gorge = s => sstep( GORGE[ 0 ], GORGE[ 1 ], s ) * ( 1 - sstep( GORGE[ 2 ], GORGE[ 3 ], s ) );
+const GORGE = [ 850, 890, 980, 1020 ], gorge = s => THEME.walls ? 0 : sstep( GORGE[ 0 ], GORGE[ 1 ], s ) * ( 1 - sstep( GORGE[ 2 ], GORGE[ 3 ], s ) );
 const halfWidth = s => THEME.half ? THEME.half( s ) : 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
 
 // Schanzen: Kante bei s, Rampe davor
@@ -28,7 +28,7 @@ function kickerHeight( u, s ) {
 // Fangnetze: [von, bis, Seite, Abstand zum Pistenrand]
 const NETS = THEME.nets ?? [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
 // Felswaende der Klamm halten wie ein Netz, sind aber hart
-const WALLS = [ [ 862, 1008, - 1, 1.9 ], [ 862, 1008, 1, 1.9 ] ];
+const WALLS = THEME.walls ?? [ [ 862, 1008, - 1, 1.9 ], [ 862, 1008, 1, 1.9 ] ];
 // Hindernisse auf der Piste (nur auf dieser Strecke)
 const HAZARDS = THEME.hazards ?? [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
 // Hindernisse, nach s in 4-m-Faechern abgelegt
@@ -36,20 +36,20 @@ const obstacles = new Map(), addObstacle = ( x, s, r ) => { const k = Math.floor
 
 // fine = false laesst kleine Buckel weg, die ein Skifahrer mit den Beinen schluckt
 function terrainHeight( x, s, fine = true ) {
-	const u = x - centerX( s ), w = halfWidth( s ), a = Math.abs( u ) - w;
+	const u = x - centerX( s ), w = halfWidth( s ), a = Math.abs( u ) - w, tw = THEME.town ? THEME.town( s ) : 0, b = a > 0 ? a - Math.min( a, 15 ) * tw : a; // im Dorf ist es neben der Piste eben
 	let y = profile( s ) + kickerHeight( u, s );
 	// Wellen auf der Piste, ausserhalb unruhiger
 	const out = sstep( - 2, 14, a );
-	y += ( vnoise( x * 0.055 + 40, s * 0.045 ) - 0.5 ) * ( 0.9 + 3.2 * out );
-	if ( fine ) y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out );
-	y += bump( a, 2.6, 2.1 ) * 0.75; // Schneewall am Pistenrand
+	y += ( vnoise( x * 0.055 + 40, s * 0.045 ) - 0.5 ) * ( 0.9 + 3.2 * out * ( 1 - 0.8 * tw ) );
+	if ( fine ) y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out * ( 1 - tw ) );
+	y += bump( a, 2.6, 2.1 ) * 0.75 * ( 1 - tw ); // Schneewall am Pistenrand
 	const g = gorge( s ); if ( g > 0 && a > 0 ) y += g * ( 12 * sstep( 1.2, 8, a ) + 5 * sstep( 2, 7, a ) * vnoise( x * 0.16, s * 0.13 + 3 ) + 2.6 * sstep( 1.6, 4, a ) * ( vnoise( x * 0.05 + 7, s * 0.37 ) - 0.5 ) ) * ( 1 - sstep( 30, 75, a ) );
 	if ( a > 0 ) {
 		const near = 1 - sstep( 900, 1500, s - DL );
 		if ( u < 0 ) {
-			y += ( 0.30 * a * sstep( 0, 22, a ) + 0.40 * Math.max( 0, a - 70 ) ) * ( a < 1400 ? 1 : 1400 / a ) * lerp( 0.55, 1, near );
+			y += ( 0.30 * b * sstep( 0, 22, b ) + 0.40 * Math.max( 0, a - 70 ) ) * ( a < 1400 ? 1 : 1400 / a ) * lerp( 0.55, 1, near );
 		} else {
-			y -= 0.10 * Math.min( a, 260 ) + 0.16 * sstep( 260, 700, a ) * ( Math.min( a, 1500 ) - 260 ) * near;
+			y -= 0.10 * Math.min( b, 260 ) + 0.16 * sstep( 260, 700, a ) * ( Math.min( a, 1500 ) - 260 ) * near;
 			y += 620 * sstep( 1900, 3600, a );
 		}
 		if ( a > 60 ) {

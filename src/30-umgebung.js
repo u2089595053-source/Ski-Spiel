@@ -83,6 +83,11 @@ function farSpruceGeometry() {
 const isClear = ( x, s, r ) => hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
 const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
 
+const treeGroups = []; let farForest = null;
+function updateTreeLod( s ) {
+	const k = MOBILE ? 1 : 1.7;
+	for ( const g of treeGroups ) { const d = Math.max( 0, g.a - s, s - g.b ), l = d < 45 * k ? 0 : d < 150 * k ? 1 : 2; if ( l === g.on ) continue; g.lods[ g.on ].visible = false; g.lods[ l ].visible = true; g.on = l; }
+}
 function addTrees() {
 	const R = makeRandom( 77 ), branch = makeBranchTexture();
 	const mat = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.85, alphaTest: 0.45 } );
@@ -96,7 +101,7 @@ function addTrees() {
 	mat.normalNode = normalize( cameraViewMatrix.mul( vec4( normalize( normalWorld ).mul( select( frontFacing, 1, - 1 ) ), 0 ) ).xyz );
 
 	const near = [ spruceGeometry( 5, 20, 7, 2 ), spruceGeometry( 8, 18, 7, 2 ) ], mid = spruceGeometry( 21, 14, 6, 1 );
-	const buckets = new Map(), put = ( key, geo, M ) => { if ( ! buckets.has( key ) ) buckets.set( key, { geo, list: [] } ); buckets.get( key ).list.push( M ); };
+	const low = spruceGeometry( 33, 8, 5, 1 ), buckets = new Map(), put = ( key, geo, M ) => { if ( ! buckets.has( key ) ) buckets.set( key, { geo, list: [] } ); buckets.get( key ).list.push( M ); };
 	const q = new THREE.Quaternion(), E = new THREE.Euler();
 	const mtx = ( x, y, s, h, w ) => new THREE.Matrix4().compose( new THREE.Vector3( x, y, - s ), q.setFromEuler( E.set( ( R() - 0.5 ) * 0.06, R() * TAU, ( R() - 0.5 ) * 0.06 ) ), new THREE.Vector3( h * w, h, h * w ) );
 	const wells = [];
@@ -108,13 +113,18 @@ function addTrees() {
 		if ( R() > dens || ! isClear( x, s, 13 ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
 		const min2 = a < 45 ? 3.1 : 3.9;
 		if ( wells.some( w => Math.abs( w[ 1 ] - s ) < min2 && Math.hypot( w[ 0 ] - x, w[ 1 ] - s ) < min2 ) ) continue;
-		wells.push( [ x, s ] );
-		const h = 8 + R() * 11 + ( R() < 0.15 ? - 4 : 0 ), y = groundHeight( x, s ) - 0.35, chunk = Math.floor( ( s + 70 ) / 110 );
+		wells.push( [ x, s ] ); if ( a < 72 ) addObstacle( x, s, 0.42 );
+		const h = 8 + R() * 11 + ( R() < 0.15 ? - 4 : 0 ), y = groundHeight( x, s ) - 0.35, chunk = Math.floor( ( s + 70 ) / 62 );
 		if ( a < ( MOBILE ? 18 : 30 ) ) { const v = R() * 2 | 0; put( `n${ v }_${ chunk }`, near[ v ], mtx( x, y, s, h, 0.9 + R() * 0.35 ) ); } else put( `m_${ chunk }`, mid, mtx( x, y, s, h, 1 + R() * 0.35 ) );
 	}
 	for ( const { geo, list } of buckets.values() ) {
-		const im = new THREE.InstancedMesh( geo, mat, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) );
-		im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im );
+		// Jede Gruppe gibt es in bis zu drei Detailstufen, sichtbar ist immer nur eine
+		const lods = ( geo === mid ? [ mid, mid, low ] : [ geo, mid, low ] ).map( ( g, l, all ) => {
+			if ( l && g === all[ l - 1 ] ) return null;
+			const im = new THREE.InstancedMesh( g, mat, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) );
+			im.castShadow = im.receiveShadow = true; im.visible = ! l; im.computeBoundingSphere(); scene.add( im ); return im;
+		} );
+		lods[ 1 ] ??= lods[ 0 ]; let a = 1e9, b = - 1e9; for ( const M of list ) { a = Math.min( a, - M.elements[ 14 ] ); b = Math.max( b, - M.elements[ 14 ] ); } treeGroups.push( { lods, a, b, on: 0 } );
 	}
 
 	// Ferner Wald auf allen Bergflanken
@@ -133,7 +143,7 @@ function addTrees() {
 		const h = 14 + R() * 13; list.push( mtx( x, y - 1.5, s, h, 1.15 + R() * 0.5 ) ); visA.push( sunVisible( x, y + h * 0.5, s ) );
 	}
 	const gf = fg.clone(); gf.setAttribute( 'aVis', new THREE.InstancedBufferAttribute( new Float32Array( visA ), 1 ) );
-	const im = new THREE.InstancedMesh( gf, fm, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.receiveShadow = true; im.frustumCulled = false; scene.add( im );
+	const im = new THREE.InstancedMesh( gf, fm, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.receiveShadow = true; im.frustumCulled = false; scene.add( im ); farForest = im;
 }
 
 // ---------- Felsen mit Schneehaube ----------
@@ -159,7 +169,7 @@ function addRocks() {
 		const list = [];
 		for ( let i = 0; i < 26; i ++ ) {
 			const cluster = [ 120, 285, 345, 540, 610 ][ R() * 5 | 0 ], s = cluster + ( R() - 0.5 ) * 34, side = cluster === 345 || R() < 0.6 ? - 1 : 1, x = centerX( s ) + side * ( halfWidth( s ) + 5 + R() * 14 ), r = 0.8 + R() * R() * 4.2;
-			list.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) + r * 0.12, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( R() * 0.5, R() * TAU, R() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
+			list.push( new THREE.Matrix4().compose( ( addObstacle( x, s, r * 0.95 ), new THREE.Vector3( x, groundHeight( x, s ) + r * 0.12, - s ) ), new THREE.Quaternion().setFromEuler( new THREE.Euler( R() * 0.5, R() * TAU, R() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
 		}
 		const im = new THREE.InstancedMesh( g, mat, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im );
 	}
@@ -176,7 +186,7 @@ function addNets() {
 	mat.colorNode = vec3( 0.95, 0.13, 0.045 ); mat.opacityNode = max( texture( tex, vec2( uv().x.mul( 2.6 ), uv().y.mul( 5.2 ) ) ).a, band ).mul( 0.95 );
 	const back = pow( max( dot( normalize( positionWorld.sub( cameraPosition ) ), U.sun ), 0 ), 2 ); mat.emissiveNode = vec3( 1.1, 0.14, 0.03 ).mul( back.mul( 0.45 ).add( 0.05 ) );
 	const poles = [], R = makeRandom( 9 );
-	for ( const [ s0, s1, side, off ] of [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ] ] ) {
+	for ( const [ s0, s1, side, off ] of NETS ) {
 		const b = new Builder(); let prev = null;
 		for ( let s = s0; s <= s1; s += 1 ) {
 			const k = ( s - s0 ) % 3, x = centerX( s ) + side * ( halfWidth( s ) + off ), y = groundHeight( x, s ) - 0.1, sag = k ? - 0.07 : 0, lean = side * 0.22, n = [ - side, 0.15, 0 ];
@@ -202,6 +212,12 @@ function addGates( list ) {
 		for ( const dx of [ - 0.42, 0.42 ] ) { const p = new THREE.Mesh( pole, m ); p.position.x = dx; p.rotation.z = side * 0.03; p.castShadow = p.receiveShadow = true; grp.add( p ); }
 		const f = new THREE.Mesh( cloth, m ); f.position.y = 1.42; f.castShadow = f.receiveShadow = true; grp.add( f ); scene.add( grp );
 	} );
+	// Orange Faehnchen saeumen jede Schanze, nur zur Orientierung
+	const fm = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); fm.colorNode = vec3( 0.95, 0.24, 0.02 ); fm.emissiveNode = vec3( 0.30, 0.07, 0.005 );
+	for ( const k of KICKERS ) for ( const sd of [ - 1, 1 ] ) for ( let i = 0; i < 3; i ++ ) {
+		const s = k.s - i * k.len * 0.45, x = centerX( s ) + k.u + sd * ( k.w + 1.5 ), grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
+		const p = new THREE.Mesh( pole, fm ), f = new THREE.Mesh( cloth, fm ); p.scale.y = i ? 1 : 1.35; f.position.set( sd * 0.39, i ? 1.5 : 2.15, 0 ); for ( const o of [ p, f ] ) { o.castShadow = o.receiveShadow = true; grp.add( o ); } scene.add( grp );
+	}
 }
 
 // ---------- Holzhuetten am Pistenrand ----------

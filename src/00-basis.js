@@ -7,7 +7,6 @@ import {
 	getScreenPositionFromClip, fwidth, log2, atan, asin, fog, mrt, output, rtt
 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 // WGSL verbietet smoothstep mit vertauschten Grenzen, daher eigene Fassung

@@ -15,13 +15,26 @@ const profile = ( () => {
 const centerX = s => { const c = clampN( s, - 200, 1100 ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
 const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 );
 
-function terrainHeight( x, s ) {
+// Schanzen: Kante bei s, Rampe davor
+const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 } ];
+function kickerHeight( u, s ) {
+	let y = 0;
+	for ( const k of KICKERS ) { const d = s - k.s; if ( d < - k.len || d > 1.5 ) continue; y += k.h * ( d <= 0 ? Math.pow( 1 + d / k.len, 1.7 ) : 1 - d / 1.5 ) * sstep( k.w + 1.2, k.w - 0.4, Math.abs( u - k.u ) ); }
+	return y;
+}
+// Fangnetze: [von, bis, Seite, Abstand zum Pistenrand]
+const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ] ];
+// Hindernisse, nach s in 4-m-Faechern abgelegt
+const obstacles = new Map(), addObstacle = ( x, s, r ) => { const k = Math.floor( s / 4 ); if ( ! obstacles.has( k ) ) obstacles.set( k, [] ); obstacles.get( k ).push( { x, s, r } ); };
+
+// fine = false laesst kleine Buckel weg, die ein Skifahrer mit den Beinen schluckt
+function terrainHeight( x, s, fine = true ) {
 	const u = x - centerX( s ), w = halfWidth( s ), a = Math.abs( u ) - w;
-	let y = profile( s );
+	let y = profile( s ) + kickerHeight( u, s );
 	// Wellen auf der Piste, ausserhalb unruhiger
 	const out = sstep( - 2, 14, a );
 	y += ( vnoise( x * 0.055 + 40, s * 0.045 ) - 0.5 ) * ( 0.9 + 3.2 * out );
-	y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out );
+	if ( fine ) y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out );
 	y += bump( a, 2.6, 2.1 ) * 0.75; // Schneewall am Pistenrand
 	if ( a > 0 ) {
 		const near = 1 - sstep( 900, 1500, s );

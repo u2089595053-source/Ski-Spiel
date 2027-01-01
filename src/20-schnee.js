@@ -137,8 +137,9 @@ function makeSnowMaterial() {
 	const base = mix( vec3( 0.84, 0.875, 0.93 ), vec3( 0.93, 0.94, 0.955 ), tone.mul( 0.6 ).add( fine.mul( 0.4 ) ) );
 	const iceCol = vec3( 0.50, 0.63, 0.78 );
 	// Dezente Pistenmarkierung (blaue Lebensmittelfarbe im Weltcup)
+	let lips = float( 0 ); for ( const k of KICKERS ) lips = lips.add( smoothstep( 0.50, 0.42, abs( s.sub( k.s - 0.55 ) ) ).add( smoothstep( 0.22, 0.15, abs( abs( u.sub( k.u ) ).sub( k.w - 0.25 ) ) ).mul( step( k.s - k.len, s ) ).mul( step( s, k.s - 0.3 ) ) ).mul( step( abs( u.sub( k.u ) ), k.w ) ) );
 	const mark = smoothstep( 0.16, 0.07, abs( abs( u ).sub( 11.5 ) ).add( N( wp.xz.mul( 0.7 ) ).b.sub( 0.5 ).mul( 0.16 ) ) ).mul( 0.42 ).mul( smoothstep( 0.35, 0.55, N( wp.xz.mul( 0.9 ) ).a ) );
-	m.colorNode = mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) );
+	m.colorNode = mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) );
 	m.roughnessNode = mix( float( 0.78 ), float( 0.20 ), surf.w );
 	m.aoNode = surf.z.mul( 0.45 ).oneMinus();
 	// Streulicht im Schnee: Licht laeuft ueber die Schattengrenze und schimmert gegen die Sonne

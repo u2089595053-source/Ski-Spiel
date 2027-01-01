@@ -64,7 +64,15 @@ function makePipeline( renderer, camera ) {
 		t.assign( mix( t, t.mul( t ).mul( t.mul( - 2 ).add( 3 ) ), 0.20 ) );
 		return vec4( t.clamp( 0, 1 ), 1 );
 	} )();
-	// Szene in variabler Aufloesung, danach scharf auf Bildschirmgroesse hochgerechnet
-	const low = rtt( graded, null, null, { type: THREE.UnsignedByteType, depthBuffer: false } ), pl = new THREE.RenderPipeline( renderer, fsr1( low, 0.9 ) ); pl.outputColorTransform = false;
-	pl.setScale = k => { sp.setResolutionScale( k ); low.setResolutionScale( k ); glow.setResolutionScale( k * 0.5 ); }; return pl;
+	// Szene in variabler Aufloesung, danach in einem Durchgang scharf hochgerechnet (Catmull-Rom, 5 Abfragen)
+	const low = rtt( graded, null, null, { type: THREE.UnsignedByteType, depthBuffer: false } ), px = uniform( new THREE.Vector2( 1, 1 ) );
+	const up = Fn( () => {
+		const q = screenUV.mul( px ), c = floor( q.sub( 0.5 ) ).add( 0.5 ), f = q.sub( c ), f2 = f.mul( f ), f3 = f2.mul( f );
+		const w0 = f2.sub( f3.add( f ).mul( 0.5 ) ), w1 = f3.mul( 1.5 ).sub( f2.mul( 2.5 ) ).add( 1 ), w3 = f3.sub( f2 ).mul( 0.5 ), w2 = w0.add( w1 ).add( w3 ).oneMinus(), w12 = w1.add( w2 );
+		const t0 = c.sub( 1 ).div( px ), t12 = c.add( w2.div( w12 ) ).div( px ), t3 = c.add( 2 ).div( px ), S = ( x, y, w ) => vec4( low.sample( vec2( x, y ) ).rgb, 1 ).mul( w );
+		const r = S( t12.x, t0.y, w12.x.mul( w0.y ) ).add( S( t0.x, t12.y, w0.x.mul( w12.y ) ) ).add( S( t12.x, t12.y, w12.x.mul( w12.y ) ) ).add( S( t3.x, t12.y, w3.x.mul( w12.y ) ) ).add( S( t12.x, t3.y, w12.x.mul( w3.y ) ) );
+		return vec4( r.rgb.div( r.a ).clamp( 0, 1 ), 1 );
+	} )();
+	const pl = new THREE.RenderPipeline( renderer, up ), dbs = new THREE.Vector2(); pl.outputColorTransform = false;
+	pl.setScale = k => { sp.setResolutionScale( k ); low.setResolutionScale( k ); glow.setResolutionScale( k * 0.5 ); renderer.getDrawingBufferSize( dbs ); px.value.set( Math.floor( dbs.x * k ), Math.floor( dbs.y * k ) ); }; return pl;
 }

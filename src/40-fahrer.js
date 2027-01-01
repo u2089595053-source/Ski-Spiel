@@ -9,7 +9,7 @@ function twoBone( a, c, l1, l2, hint ) { // Gelenk zwischen a und c
 	return a.clone().addScaledVector( d, x ).addScaledVector( p, h );
 }
 // Alle Gelenke aus wenigen Groessen: lean (Kurvenlage, + = rechts), tuck 0..1, comp (Federn), t (Zeit)
-function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, bind = false } ) {
+function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, air = 0, fall = 0, bind = false } ) {
 	const al = Math.abs( lean ), sg = Math.sign( lean ) || 1, P = {};
 	const st = bind ? 0.20 : lerp( 0.17, 0.155, tuck ) + 0.05 * al, lead = ( bind ? 0 : 0.11 ) * clampN( lean * 1.6, - 1, 1 );
 	P.footL = V3( - st, 0, - lead * 0.5 - 0.02 ); P.footR = V3( st, 0, lead * 0.5 - 0.02 );
@@ -17,7 +17,7 @@ function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, bind = false } ) {
 	const edge = lean * 0.96, up = V3( Math.sin( edge ), Math.cos( edge ), 0 );
 	P.edge = edge;
 	P.ankL = P.footL.clone().addScaledVector( up, ANKLE ); P.ankR = P.footR.clone().addScaledVector( up, ANKLE );
-	const h = ( bind ? 0.90 : lerp( 0.80 - 0.10 * al, 0.60, tuck ) ) - comp * 0.07;
+	const h = ( bind ? 0.90 : Math.max( 0.46, lerp( lerp( 0.80 - 0.10 * al, 0.60, tuck ), 0.64, Math.max( air, fall ) * ( 1 - tuck ) ) - comp * 0.07 ) );
 	P.hip = V3( Math.sin( lean ) * h, Math.cos( lean ) * h, bind ? 0.10 : lerp( 0.17, 0.27, tuck ) );
 	// Huefte knickt, Oberkoerper bleibt aufrechter als die Beine
 	const hipRoll = lean * 0.62, chestRoll = lean * 0.40, pitch = bind ? 0.62 : lerp( 0.86 - 0.10 * al, 1.36, tuck );
@@ -36,6 +36,7 @@ function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, bind = false } ) {
 		if ( bind ) return P.chest.clone().add( V3( sd * 0.56, - 0.34, - 0.14 ) );
 		const inner = sd === sg ? al : 0, outer = sd === sg ? 0 : al, sway = Math.sin( t * 2.3 + sd ) * 0.012;
 		const carve = P.chest.clone().addScaledVector( P.chestX, sd * ( 0.44 + 0.05 * inner + 0.10 * outer ) ).addScaledVector( cu, - 0.20 - 0.02 * outer + 0.07 * inner + sway ).add( V3( 0, 0, - 0.27 ) );
+		carve.addScaledVector( P.chestX, sd * 0.07 * air ).addScaledVector( cu, 0.17 * air + fall * ( 0.28 * Math.sin( t * 11 + sd * 1.7 ) + 0.1 ) ).add( V3( 0, 0, 0.16 * air + fall * 0.35 * Math.sin( t * 9 + sd ) ) );
 		const tk = P.chest.clone().add( V3( sd * 0.085, - 0.10 + sway * 0.4, - 0.40 ) );
 		return carve.lerp( tk, tuck );
 	};
@@ -135,7 +136,7 @@ function buildRider() {
 		}
 		return d;
 	};
-	const geo = meshSDF( bodySDF, V3( - 0.80, 0.04, - 0.85 ), V3( 0.80, 1.60, 0.42 ), MOBILE ? 0.0115 : 0.0098 );
+	const geo = meshSDF( bodySDF, V3( - 0.80, 0.04, - 0.85 ), V3( 0.80, 1.60, 0.42 ), MOBILE ? 0.0130 : 0.0098 );
 	// Gewichte: Abstand zu jedem Knochen
 	const segs = BONES.map( ( [ n, a, b ] ) => n === 'pelvis' ? [ B.hip, at( B.hip, B.chest, 0.18 ), 0.12 ] : n === 'chest' ? [ at( B.hip, B.chest, 0.62 ), B.neck, 0.12 ] : [ a( B ), b( B ), n.startsWith( 'th' ) ? 0.076 : n.startsWith( 'sh' ) ? 0.052 : 0.042 ] );
 	const pos = geo.attributes.position, sI = [], sW = [], zone = [], band = [], p = V3(), ax1 = V3(), rad = V3(), out1 = V3(), crs = V3();
@@ -213,14 +214,14 @@ function buildRider() {
 		let d = smin( capsule( q, V3( - 0.016, - 0.004, 0.004 ), V3( 0.016, - 0.004, 0.004 ), 0.032, 0.032 ), capsule( q, V3( 0, - 0.072, 0 ), V3( 0, - 0.02, 0 ), 0.038, 0.032 ), 0.03 );
 		for ( let f = 0; f < 4; f ++ ) { const x = ( f - 1.5 ) * 0.0175, r = f === 3 || f === 0 ? 0.0105 : 0.0115; let g = capsule( q, V3( x, 0.018, 0.020 ), V3( x * 1.04, 0.042, 0.004 ), r, r ); g = smin( g, capsule( q, V3( x * 1.04, 0.042, 0.004 ), V3( x, 0.028, - 0.024 ), r, r * 0.95 ), 0.008 ); d = smin( d, g, 0.008 ); }
 		return smin( d, capsule( q, V3( - 0.030, - 0.012, - 0.012 ), V3( - 0.012, 0.016, - 0.036 ), 0.0135, 0.012 ), 0.012 );
-	}, gg = meshSDF( gloveSDF, V3( - 0.09, - 0.13, - 0.09 ), V3( 0.09, 0.09, 0.09 ), 0.0048 );
+	}, gg = meshSDF( gloveSDF, V3( - 0.09, - 0.13, - 0.09 ), V3( 0.09, 0.09, 0.09 ), MOBILE ? 0.0062 : 0.0048 );
 	riderParts.hands = [ 0, 1 ].map( () => { const h = new THREE.Group(); rider.add( h ); mesh( gg, leather, h ); const c = mesh( new THREE.CylinderGeometry( 0.047, 0.044, 0.026, 28 ), red, h ); c.position.y = - 0.075; return h; } );
 	riderParts.poles = [ 0, 1 ].map( () => {
 		const g = new THREE.Group(); rider.add( g ); const s = mesh( new THREE.CylinderGeometry( 0.0085, 0.0062, 1.14, 10 ), red, g ); s.position.y = - 0.55; const gr = mesh( new THREE.CylinderGeometry( 0.016, 0.014, 0.13, 12 ), black, g ); gr.position.y = 0.0; const k = mesh( new THREE.SphereGeometry( 0.019, 12, 10 ), black, g ); k.position.y = 0.07;
 		const ba = mesh( new THREE.CylinderGeometry( 0.012, 0.030, 0.022, 16 ), black, g ); ba.position.y = - 1.07; const ti = mesh( new THREE.CylinderGeometry( 0.005, 0.0015, 0.05, 8 ), metal, g ); ti.position.y = - 1.14; return g;
 	} );
 	// Schuhe, Bindung, Ski
-	const bootG = meshSDF( q => { const sole = Math.max( Math.abs( q.x ) - 0.038, Math.abs( q.y - 0.052 ) - 0.022, Math.abs( q.z + 0.03 ) - 0.140 ) - 0.014; let d = smin( sole, capsule( q, V3( 0, 0.072, 0.055 ), V3( 0, 0.068, - 0.115 ), 0.052, 0.042 ), 0.035 ); d = smin( d, capsule( q, V3( 0, 0.10, 0.045 ), V3( 0, 0.30, - 0.030 ), 0.060, 0.064 ), 0.04 ); return Math.max( d, q.y - 0.315 ); }, V3( - 0.12, 0, - 0.24 ), V3( 0.12, 0.36, 0.17 ), 0.0078 );
+	const bootG = meshSDF( q => { const sole = Math.max( Math.abs( q.x ) - 0.038, Math.abs( q.y - 0.052 ) - 0.022, Math.abs( q.z + 0.03 ) - 0.140 ) - 0.014; let d = smin( sole, capsule( q, V3( 0, 0.072, 0.055 ), V3( 0, 0.068, - 0.115 ), 0.052, 0.042 ), 0.035 ); d = smin( d, capsule( q, V3( 0, 0.10, 0.045 ), V3( 0, 0.30, - 0.030 ), 0.060, 0.064 ), 0.04 ); return Math.max( d, q.y - 0.315 ); }, V3( - 0.12, 0, - 0.24 ), V3( 0.12, 0.36, 0.17 ), MOBILE ? 0.0098 : 0.0078 );
 	const bm = M( { roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.1 } ); bm.colorNode = mix( mix( vec3( 0.02, 0.022, 0.028 ), SUIT.c, smoothstep( 0.066, 0.069, positionGeometry.y ) ), SUIT.b, smoothstep( 0.275, 0.278, positionGeometry.y ) );
 	const sg = new Builder(), SL = 1.98, NS = 48, skiP = [];
 	for ( let i = 0; i <= NS; i ++ ) {

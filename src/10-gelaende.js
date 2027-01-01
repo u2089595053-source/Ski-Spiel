@@ -1,7 +1,7 @@
 // ---------- Streckenverlauf. s = Meter bergab (Welt-z = -s), u = seitlicher Abstand zur Mittellinie ----------
 const S0 = - 100, S1 = 1640, RUN0 = - 12, RUN1 = 1500; // Start 50 m vor dem ersten Tor
 const DL = 900; // um so viel rueckt die ferne Landschaft talwaerts
-const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
+const slopeAt = s => THEME.slope ? THEME.slope( s ) : 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
 const profile = ( () => {
 	const n = 7200, off = 900, t = new Float32Array( n ); let y = 0;
 	const sl = s => {
@@ -13,24 +13,24 @@ const profile = ( () => {
 	const ref = t[ off ]; for ( let i = 0; i < n; i ++ ) t[ i ] -= ref;
 	return s => { const f = clampN( s + off, 0, n - 2 ), i = Math.floor( f ); return t[ i ] + ( t[ i + 1 ] - t[ i ] ) * ( f - i ); };
 } )();
-const centerX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
+const centerX = s => THEME.center ? THEME.center( s ) : trackX( s ), trackX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
 // Klamm: enge Felsschlucht
 const GORGE = [ 850, 890, 980, 1020 ], gorge = s => sstep( GORGE[ 0 ], GORGE[ 1 ], s ) * ( 1 - sstep( GORGE[ 2 ], GORGE[ 3 ], s ) );
-const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
+const halfWidth = s => THEME.half ? THEME.half( s ) : 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
 
 // Schanzen: Kante bei s, Rampe davor
-const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 }, { s: 800, u: 0, w: 5.5, h: 1.15, len: 12 }, { s: 1425, u: 0, w: 6, h: 1.25, len: 13 } ];
+const KICKERS = THEME.kickers ?? [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 }, { s: 800, u: 0, w: 5.5, h: 1.15, len: 12 }, { s: 1425, u: 0, w: 6, h: 1.25, len: 13 } ];
 function kickerHeight( u, s ) {
 	let y = 0;
 	for ( const k of KICKERS ) { const d = s - k.s; if ( d < - k.len || d > 1.5 ) continue; y += k.h * ( d <= 0 ? Math.pow( 1 + d / k.len, 1.7 ) : 1 - d / 1.5 ) * sstep( k.w + 1.2, k.w - 0.4, Math.abs( u - k.u ) ); }
 	return y;
 }
 // Fangnetze: [von, bis, Seite, Abstand zum Pistenrand]
-const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
+const NETS = THEME.nets ?? [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
 // Felswaende der Klamm halten wie ein Netz, sind aber hart
 const WALLS = [ [ 862, 1008, - 1, 1.9 ], [ 862, 1008, 1, 1.9 ] ];
 // Hindernisse auf der Piste (nur auf dieser Strecke)
-const HAZARDS = [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
+const HAZARDS = THEME.hazards ?? [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
 // Hindernisse, nach s in 4-m-Faechern abgelegt
 const obstacles = new Map(), addObstacle = ( x, s, r ) => { const k = Math.floor( s / 4 ); if ( ! obstacles.has( k ) ) obstacles.set( k, [] ); obstacles.get( k ).push( { x, s, r } ); };
 

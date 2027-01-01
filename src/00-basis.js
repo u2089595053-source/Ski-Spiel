@@ -85,10 +85,10 @@ const U = {
 // ---------- Dunst: blau im Schatten, warm Richtung Sonne ----------
 const hazeColor = Fn( ( [ dir ] ) => {
 	const s = max( dot( dir, U.sun ), 0 );
-	return mix( vec3( 0.50, 0.64, 1.10 ), vec3( 1.20, 0.90, 1.02 ), smoothstep( - 0.25, 0.75, dot( dir, U.sun ) ) )
-		.add( vec3( 2.0, 1.05, 0.5 ).mul( pow( s, 9 ).mul( 0.9 ) ) );
+	return mix( vec3( ...THEME.haze[ 0 ] ), vec3( ...THEME.haze[ 1 ] ), smoothstep( - 0.25, 0.75, dot( dir, U.sun ) ) )
+		.add( vec3( ...THEME.haze[ 2 ] ).mul( pow( s, 9 ) ) );
 } );
-const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( - 0.00013 ) ).oneMinus().mul( 0.86 ) ); };
+const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( - THEME.haze[ 3 ] ) ).oneMinus().mul( THEME.haze[ 4 ] ) ); };
 
 // Farben werden vor dem Zusammenfassen der 4 Messpunkte gestaucht. Sonst ueberstrahlt heller Schnee die Kantenglaettung.
 const squeeze = c => c.div( max( c.r, max( c.g, c.b ) ).add( 1 ) );

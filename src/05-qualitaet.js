@@ -15,7 +15,7 @@ function resolveFx() {
 }
 resolveFx();
 // Farbstimmung je Strecke
-const GRADE = { sat: 1.14, cool: [ - 0.012, 0.0, 0.034 ], warm: [ 0.012, 0.002, - 0.008 ], contrast: 0.20 };
+const GRADE = THEME.grade;
 
 // ---------- Aufloesung nachregeln ----------
 // Bildrate einer Sekunde ohne die paar laengsten Bilder: einzelne Haenger (Nachladen, Schattenwechsel) zaehlen nicht

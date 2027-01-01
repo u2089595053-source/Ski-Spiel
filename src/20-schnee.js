@@ -173,14 +173,14 @@ function makeSnowMaterial() {
 	const through = pow( max( dot( V.negate(), U.sun ), 0 ), 5 );
 	const lit = varying( attribute( 'aSun', 'float' ) );
 	const sss = vec3( 0.36, 0.40, 0.56 ).mul( wrap.mul( 0.34 ) ).add( vec3( 1, 0.66, 0.42 ).mul( through.mul( 0.22 ) ) );
-	m.emissiveNode = sss.mul( fxUniform.sss ).add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( fxUniform.glitter ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() );
+	m.emissiveNode = sss.mul( fxUniform.sss ).add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( fxUniform.glitter ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() ).mul( THEME.spark );
 	m.mrtNode = mrt( { output: vec4( squeeze( mix( output.rgb, mirrored.rgb, mirrored.a ).max( 0 ) ), output.a ) } ); // Spiegelbild ersetzt das Schneelicht
 	m.receivedShadowNode = Fn( ( [ sh ] ) => sh.mul( riderShadow() ).mul( lit ) );
 	return m;
 }
 
 // ---------- Berge in der Ferne ----------
-const farGlow = ( n, lit ) => vec3( 4.4, 2.35, 1.45 ).mul( max( dot( n, uniform( SUN_FAR ) ), 0 ) ).mul( lit );
+const farGlow = ( n, lit ) => vec3( ...THEME.glow ).mul( max( dot( n, uniform( SUN_FAR ) ), 0 ) ).mul( lit );
 function makeMountainMaterial() {
 	const m = new THREE.MeshStandardNodeMaterial( { metalness: 0 } );
 	const wp = positionWorld, n0 = normalize( normalWorld ), lit = varying( attribute( 'aSun', 'float' ) );

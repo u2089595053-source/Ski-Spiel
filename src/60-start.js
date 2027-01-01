@@ -89,11 +89,11 @@ async function start() {
 	const tell = async t => { ui( 'loadText' ).textContent = t; await new Promise( r => setTimeout( r, 20 ) ); };
 	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: location.hash === '#webgl' } );
 	await renderer.init(); ui( 'stage' ).appendChild( renderer.domElement );
-	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 0.50;
+	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = THEME.exposure;
 	const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
 
 	await tell( 'Himmel wird geladen' );
-	const ENV = 0.62, h = new HDRLoader().parse( bytes( 'envData' ).buffer ), env = new THREE.DataTexture( h.data, h.width, h.height, THREE.RGBAFormat, h.type );
+	const ENV = THEME.env, h = new HDRLoader().parse( bytes( 'envData' ).buffer ), env = new THREE.DataTexture( h.data, h.width, h.height, THREE.RGBAFormat, h.type );
 	env.mapping = THREE.EquirectangularReflectionMapping; env.minFilter = env.magFilter = THREE.LinearFilter; env.flipY = true; env.needsUpdate = true; scene.environment = env; scene.environmentIntensity = ENV;
 	const bmp = await createImageBitmap( new Blob( [ bytes( 'skyData' ) ], { type: 'image/jpeg' } ), { imageOrientation: 'flipY' } ), sky = new THREE.Texture( bmp ); sky.flipY = false; sky.wrapS = THREE.RepeatWrapping; sky.minFilter = sky.magFilter = THREE.LinearFilter; sky.generateMipmaps = false; sky.needsUpdate = true;
 	const sm = new THREE.MeshBasicNodeMaterial( { side: THREE.BackSide, depthWrite: false, fog: false } );
@@ -102,6 +102,7 @@ async function start() {
 		const c = v.mul( 1.5 ).div( v.oneMinus() ).mul( ENV ).mul( mix( vec3( 1.35, 1.5, 2.1 ), vec3( 2.5, 1.6, 1.5 ), smoothstep( 0.42, 0.02, el ) ) ), s = max( dot( d, U.sun ), 0 );
 		return mix( c, hazeColor( d ), smoothstep( 0.13, 0.0, el ).mul( 0.6 ) ).add( vec3( 1, 0.74, 0.46 ).mul( smoothstep( 0.99965, 0.9999, s ).mul( 60 ).add( pow( s, 300 ).mul( 1.6 ) ) ) );
 	} )();
+	if ( THEME.sky ) { [ scene.environment, sm.colorNode ] = makeSky(); } // gerechneter Himmel statt Foto
 	const dome = new THREE.Mesh( new THREE.SphereGeometry( 8000, 48, 24 ), sm ); dome.renderOrder = - 10; dome.frustumCulled = false; dome.layers.enable( 3 ); scene.add( dome );
 	scene.fogNode = hazeNode();
 
@@ -113,12 +114,12 @@ async function start() {
 	for ( let k = 0; k < farGrid.nx * farGrid.ns; k ++ ) if ( inside( k ) ) farGrid.pos[ k * 3 + 1 ] -= 9;
 	const fm = new THREE.Mesh( gridGeometry( farGrid, 0, farGrid.ns - 1, ( i, j ) => { const k = j * farGrid.nx + i; return inside( k ) && inside( k + 1 ) && inside( k + farGrid.nx ) && inside( k + farGrid.nx + 1 ); } ), makeMountainMaterial() ); fm.receiveShadow = true; fm.frustumCulled = false; scene.add( fm );
 	await tell( 'Wald wächst' ); addTrees(); addRocks();
-	await tell( 'Piste wird gesichert' ); addNets(); addGates( gates ); addArches(); addHuts();
+	await tell( 'Piste wird gesichert' ); addNets(); addGates( THEME.noGates ? [] : gates ); addArches(); addHuts(); THEME.build?.();
 	await tell( 'Fahrer macht sich bereit' ); buildRider();
 
 	// Abendsonne mit einmal berechneter, grosser Schattenkarte
 	// Die Schattenkarte deckt 720 m Piste ab und rueckt alle 300 m mit
-	const sun = new THREE.DirectionalLight( new THREE.Color( 1.0, 0.70, 0.45 ), 10.5 ), box = new THREE.Box3(), sc = sun.shadow.camera; sun.layers.enable( 1 ); scene.add( sun, sun.target ); sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); let sunAt = - 1;
+	const sun = new THREE.DirectionalLight( new THREE.Color( ...THEME.sunColor ), THEME.sunPower ), box = new THREE.Box3(), sc = sun.shadow.camera; sun.layers.enable( 1 ); scene.add( sun, sun.target ); sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); let sunAt = - 1;
 	const placeSun = s => {
 		const w = clampN( Math.floor( ( s - 10 ) / 300 ), 0, 3 ); if ( w === sunAt ) return; sunAt = w; const a = w * 300, mid = V3( centerX( a + 330 ), profile( a + 330 ), - a - 330 ), o = new THREE.Object3D(), p = V3();
 		sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); o.quaternion.setFromRotationMatrix( new THREE.Matrix4().lookAt( sun.position, mid, sc.up ) ).invert(); box.makeEmpty();
@@ -242,10 +243,13 @@ async function start() {
 	// Ton: startet erst nach der ersten Beruehrung, so verlangen es die Browser
 	let volume = + ( store.get( 'ski.ton' ) ?? 70 ); if ( ! ( volume >= 0 && volume <= 100 ) ) volume = 70;
 	const showVolume = () => { ui( 'volume' ).value = volume; put( 'volText', volume ? volume + ' %' : 'Aus' ); sound?.volume( volume / 100 ); }; ui( 'volume' ).addEventListener( 'input', e => { volume = + e.target.value; store.set( 'ski.ton', volume ); showVolume(); } ); ui( 'volume' ).addEventListener( 'change', () => cue( 'tor' ) );
-	const wake = () => { try { if ( ! sound ) { const C = window.AudioContext || window.webkitAudioContext; if ( ! C ) return; sound = makeSound( new C( { latencyHint: 'interactive' } ) ); showVolume(); } if ( sound.ctx.state !== 'running' ) sound.ctx.resume().catch( () => {} ); } catch ( e ) { console.warn( 'Ton nicht verfuegbar', e ); } };
+	let radio = null; const music = { on: 'aus', vol: 50 }; { const m = loadJson( 'ski.musik' ); if ( STATIONS.some( q => q[ 0 ] === m?.on ) ) music.on = m.on; if ( m?.vol >= 0 && m.vol <= 100 ) music.vol = + m.vol; }
+	const showMusic = () => { ui( 'stations' ).innerHTML = STATIONS.map( ( [ k, n ] ) => `<button data-station="${ k }" aria-pressed="${ k === music.on }">${ n }</button>` ).join( '' ); ui( 'musVol' ).value = music.vol; put( 'musText', music.vol ? music.vol + ' %' : 'Aus' ); radio?.volume( music.vol / 100 ); radio?.tune( music.on ); };
+	const saveMusic = () => { store.set( 'ski.musik', JSON.stringify( music ) ); showMusic(); }; buttons( 'stations', 'station', k => { music.on = k; saveMusic(); } ); ui( 'musVol' ).addEventListener( 'input', e => { music.vol = + e.target.value; saveMusic(); } );
+	const wake = () => { try { if ( ! sound ) { const C = window.AudioContext || window.webkitAudioContext; if ( ! C ) return; sound = makeSound( new C( { latencyHint: 'interactive' } ) ); radio = makeRadio( sound.ctx, sound.lim ); showVolume(); showMusic(); setInterval( () => { if ( sound.ctx.state === 'running' ) radio.tick(); }, 80 ); } if ( sound.ctx.state !== 'running' ) sound.ctx.resume().catch( () => {} ); } catch ( e ) { console.warn( 'Ton nicht verfuegbar', e ); } };
 	for ( const t of [ 'pointerup', 'click', 'keydown' ] ) addEventListener( t, wake, { capture: true } );
 	const hear = () => { if ( ! sound || sound.ctx.state !== 'running' ) return; const p = state.run; sound.frame( { v: state.v, edge: p.edge, slip: p.slip, ice: pisteIce( p.x - centerX( p.s ), p.s ), deep: p.deep, fall: state.fall, air: p.air, on: ! state.paused && ! bench } ); };
-	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, einst: showVolume, tasten: () => { put( 'bindNote', '' ); showPads(); showBinds(); } };
+	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, einst: () => { showVolume(); showMusic(); }, tasten: () => { put( 'bindNote', '' ); showPads(); showBinds(); } };
 	addEventListener( 'keydown', e => {
 		if ( waiting ) { capture( e ); return; } if ( e.metaKey || e.ctrlKey && ! actionOf( keys, e.code ) ) return; const a = actionOf( keys, e.code );
 		if ( panel ) { if ( e.code === 'Escape' || a === 'pause' ) { e.preventDefault(); back(); } return; }
@@ -280,7 +284,7 @@ async function start() {
 	};
 
 	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get radio() { return radio; }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, cpuSum = 0, dts = [];

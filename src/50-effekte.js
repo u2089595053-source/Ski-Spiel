@@ -10,7 +10,7 @@ const spray = ( () => {
 	const d = varying( id ), rr = varying( r.div( ip.w.max( 0.001 ) ) ), p = uv().sub( 0.5 ), l = length( p ).mul( 2 );
 	const n = N( p.mul( 0.34 ).add( d.w ) ).b, n2 = N( p.mul( 0.9 ).add( d.w.mul( 1.7 ) ) ).a;
 	const soft = smoothstep( 1, 0.1, l.add( n.sub( 0.5 ).mul( 1.1 ) ) ).mul( n2.mul( 0.9 ).add( 0.45 ) ), grain = smoothstep( 0.9, 0.5, l );
-	m.colorNode = mix( vec3( 0.42, 0.52, 0.86 ), vec3( 2.5, 1.95, 1.5 ), smoothstep( - 0.45, 0.5, rr.x.mul( 0.8 ).add( rr.y.mul( 0.6 ) ).add( n.sub( 0.5 ).mul( 0.7 ) ) ).mul( 0.8 ).add( 0.1 ) );
+	m.colorNode = mix( vec3( ...THEME.puff[ 0 ] ), vec3( ...THEME.puff[ 1 ] ), smoothstep( - 0.45, 0.5, rr.x.mul( 0.8 ).add( rr.y.mul( 0.6 ) ).add( n.sub( 0.5 ).mul( 0.7 ) ) ).mul( 0.8 ).add( 0.1 ) );
 	m.opacityNode = mix( soft, grain, d.z ).mul( d.x ).clamp( 0, 1 );
 	const mesh = new THREE.Mesh( g, m ); mesh.frustumCulled = false; mesh.renderOrder = 5; scene.add( mesh );
 	const P = Array.from( { length: PUFFS }, () => ( { life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, g: 0, r: 0, a: 0, w: Math.random() } ) ); let head = 0;
@@ -29,13 +29,13 @@ const spray = ( () => {
 
 // ---------- Einzelne Flocken in der Luft, bei Tempo zu Strichen gezogen ----------
 ( () => {
-	const n = MOBILE ? 260 : 380, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry( 1, 1 ), R = makeRandom( 3 ), seed = new Float32Array( n * 3 ).map( R ); g.index = q.index; g.setAttribute( 'position', q.attributes.position ); g.setAttribute( 'uv', q.attributes.uv ); g.setAttribute( 'iSeed', new THREE.InstancedBufferAttribute( seed, 3 ) ); g.instanceCount = n;
+	const n = ( MOBILE ? 260 : 380 ) * ( THEME.flakes[ 1 ] > 1 ? 4 : 1 ), g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry( 1, 1 ), R = makeRandom( 3 ), seed = new Float32Array( n * 3 ).map( R ); g.index = q.index; g.setAttribute( 'position', q.attributes.position ); g.setAttribute( 'uv', q.attributes.uv ); g.setAttribute( 'iSeed', new THREE.InstancedBufferAttribute( seed, 3 ) ); g.instanceCount = n;
 	const m = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide } ), box = vec3( 26, 14, 26 ), sd = attribute( 'iSeed', 'vec3' );
 	const c = fract( sd.add( vec3( 0.35, - 0.5, 0.25 ).mul( U.time ).div( box ).mul( sd.y.add( 0.6 ) ) ).sub( cameraPosition.div( box ) ) ).sub( 0.5 ).mul( box ).add( cameraPosition );
-	const a = cameraViewMatrix.mul( vec4( c, 1 ) ).xyz, b = cameraViewMatrix.mul( vec4( c.add( U.wind.mul( 0.011 ) ), 1 ) ).xyz, d = b.xy.sub( a.xy ), L = length( d ).max( 1e-4 ), dir = d.div( L ), nrm = vec2( dir.y.negate(), dir.x ), sz = sd.z.mul( 0.010 ).add( 0.007 );
+	const a = cameraViewMatrix.mul( vec4( c, 1 ) ).xyz, b = cameraViewMatrix.mul( vec4( c.add( U.wind.mul( 0.011 ) ), 1 ) ).xyz, d = b.xy.sub( a.xy ), L = length( d ).max( 1e-4 ), dir = d.div( L ), nrm = vec2( dir.y.negate(), dir.x ), sz = sd.z.mul( 0.010 ).add( 0.007 ).mul( THEME.flakes[ 0 ] );
 	const t = positionGeometry.y.add( 0.5 ), pos = mix( a, b, t ).add( vec3( dir.mul( positionGeometry.y.mul( sz ) ).add( nrm.mul( positionGeometry.x.mul( sz ) ) ), 0 ) );
 	m.vertexNode = cameraProjectionMatrix.mul( vec4( pos, 1 ) ); const dz = varying( a.z.negate() );
-	m.colorNode = vec3( 1.25, 1.12, 1.05 ); m.opacityNode = smoothstep( 0.5, 0.1, abs( uv().x.sub( 0.5 ) ) ).mul( smoothstep( 1.2, 3, dz ) ).mul( smoothstep( 13, 7, dz ) ).mul( 0.42 );
+	m.colorNode = vec3( ...THEME.flakes[ 2 ] ); m.opacityNode = smoothstep( 0.5, 0.1, abs( uv().x.sub( 0.5 ) ) ).mul( smoothstep( 1.2, 3, dz ) ).mul( smoothstep( 13, 7, dz ) ).mul( Math.min( 0.95, 0.42 * THEME.flakes[ 1 ] ) );
 	const mesh = new THREE.Mesh( g, m ); mesh.frustumCulled = false; mesh.renderOrder = 6; scene.add( mesh );
 } )();
 
@@ -94,7 +94,7 @@ function makePipeline( renderer, camera, sun ) {
 		const glow = FX.glow ? bloom( vec4( unsqueeze( colT.rgb ).min( 14 ), 1 ), 0.11, 0.5, 4.5 ) : null; if ( glow ) parts.push( [ glow, 0.5 ] );
 		const graded = Fn( () => {
 			const c = moved().toVar(), q = suv.sub( 0.5 );
-			if ( half ) { const h = half.sample( suv ); if ( FX.ao ) c.mulAssign( mix( vec3( 0.22, 0.27, 0.40 ), vec3( 1 ), h.r ) ); if ( FX.rays ) c.addAssign( vec3( 2.3, 1.25, 0.62 ).mul( h.b ).mul( dot( c, vec3( 0.3 ) ).mul( 0.7 ).add( 1 ).reciprocal() ) );/* heller Schnee wird kaum ueberstrahlt */ }
+			if ( half ) { const h = half.sample( suv ); if ( FX.ao ) c.mulAssign( mix( vec3( 0.22, 0.27, 0.40 ), vec3( 1 ), h.r ) ); if ( FX.rays ) c.addAssign( vec3( ...THEME.air ).mul( h.b ).mul( dot( c, vec3( 0.3 ) ).mul( 0.7 ).add( 1 ).reciprocal() ) );/* heller Schnee wird kaum ueberstrahlt */ }
 			if ( glow ) c.addAssign( glow.rgb );
 			c.mulAssign( dot( q, q ).mul( 0.55 ).oneMinus() );
 			if ( FX.lines ) { // feine Striche vom Fluchtpunkt nach aussen, erst ab etwa 100 km/h

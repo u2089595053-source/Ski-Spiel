@@ -37,7 +37,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2440; col
 .board { border-collapse: collapse; font-size: 17px; font-variant-numeric: tabular-nums; } .board td, .board th { padding: 5px 9px; text-align: right; } .board th { font-size: 13px; font-weight: 600; color: #c3c9dc; } .board :is(td, th):nth-child(2) { font-weight: 700; } .board .me td { background: #ff7a1a; color: #1c0f02; text-shadow: none; } .board .me td:first-child { border-radius: 7px 0 0 7px; } .board .me td:last-child { border-radius: 0 7px 7px 0; } #scores .board { width: 100%; }
 [data-phase=bereit]:not([data-panel]) #begin, .done #finish { display: grid; }
 #finish dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 26px; text-align: left; font-size: 17px; } #finish dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } #newBest { font-weight: 700; }
-#fps span { display: none; } .paused #fps span { display: inline; }
+#fps span { display: none; } :is(.paused, [data-phase=ziel]) #fps span { display: inline; }
 #fps { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); font-size: 13px; pointer-events: none; text-shadow: 0 1px 6px #0b1330; font-variant-numeric: tabular-nums; }
 button { border: 0; border-radius: 10px; background: #101a38b8; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 3px solid #ffb27a; outline-offset: 2px; }
@@ -71,7 +71,7 @@ svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 3; stroke-line
 @media (orientation: portrait) { .side { top: auto; width: 100%; height: 60%; padding-top: 16px; padding-left: 16px; border-radius: 18px 18px 0 0; } }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } #parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } #parts button { display: flex; align-items: center; gap: 10px; text-align: left; line-height: 1.15; } #parts i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #ffffffb0; flex-shrink: 0; }
 #palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; } #palette button { min-height: 0; aspect-ratio: 1; padding: 0; border: 2px solid #ffffff55; } #palette button[aria-pressed=true] { border-color: #fff; box-shadow: 0 0 0 3px #ff7a1a; }
-#ownColor, #volRow { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; } #colorPick { width: 72px; height: 44px; padding: 0; border: 0; background: none; } #volume { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: #ff7a1a; }
+#ownColor, .vol { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; } #colorPick { width: 72px; height: 44px; padding: 0; border: 0; background: none; } #volume, #musVol { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: #ff7a1a; }
 #padStyles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } #padStyles button { padding: 8px 4px; display: grid; justify-items: center; gap: 6px; font-size: 13px; background: linear-gradient(#8ea0c8, #dfe3ee); color: #16244e; font-weight: 700; } #padStyles svg { width: 84px; height: 84px; overflow: visible; stroke: none; } #padStyles * { pointer-events: none !important; } #padStyles .body { fill: #16244e59; } #padStyles .rim { stroke: #16244e; stroke-opacity: 1; stroke-width: 4; } #padStyles .ico { stroke: #fff; filter: none; stroke-width: 3; }
 #binds { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 112px)); gap: 6px; align-items: center; } #binds button { font-size: 14px; padding: 0 6px; } #binds .wait { background: #fff; color: #16244e; font-weight: 700; }
 #levels { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 6px; } #levels button { padding: 0 4px; font-size: 14px; }
@@ -108,7 +108,7 @@ body:not(.ready) :is(#hud, #pad, #fps, #pause, #race, #count, .panel) { visibili
 <div id="menu"><button id="resume">Weiterfahren</button><button id="restart">Neustart</button><button data-open="einst">Einstellungen</button><button id="quit">Hauptmenü</button><p>Ziehen dreht die Kamera, zwei Finger zoomen</p></div>
 <section class="side" data-view="fahrer" aria-label="Fahrer"><h2>Fahrer</h2><div id="presets" class="seg" role="group" aria-label="Fertige Outfits"></div><div id="parts" role="group" aria-label="Was färben?"></div><div id="palette" role="group" aria-label="Farbe"></div><label id="ownColor"><span>Eigene Farbe</span><input type="color" id="colorPick"></label><p class="note">Neben dem Menü ziehen dreht den Fahrer.</p><button class="back">Fertig</button></section>
 <section class="side" data-view="zeiten" aria-label="Bestzeiten"><h2>Bestzeiten</h2><p class="note">Steilklamm, mit Strafzeit. Gespeichert nur auf diesem Gerät.</p><div id="scores"></div><button id="wipe">Liste löschen</button><button class="back">Zurück</button></section>
-<section class="side" data-view="einst" aria-label="Einstellungen"><h2>Einstellungen</h2><label id="volRow"><span>Lautstärke</span><output id="volText"></output><input type="range" id="volume" min="0" max="100" step="5"></label><button data-open="tasten" class="wide"><span>Steuerung</span></button><button data-open="gfx" id="gfx" class="wide">Grafik</button><button id="bench" class="wide">Leistungstest (35 s)</button><pre id="result"></pre><button class="back">Zurück</button></section>
+<section class="side" data-view="einst" aria-label="Einstellungen"><h2>Einstellungen</h2><label class="vol"><span>Fahrgeräusche</span><output id="volText"></output><input type="range" id="volume" min="0" max="100" step="5"></label><h3>Musik</h3><div id="stations" class="seg" role="group" aria-label="Musiksender"></div><label class="vol"><span>Musik-Lautstärke</span><output id="musText"></output><input type="range" id="musVol" min="0" max="100" step="5"></label><button data-open="tasten" class="wide"><span>Steuerung</span></button><button data-open="gfx" id="gfx" class="wide">Grafik</button><button id="bench" class="wide">Leistungstest (35 s)</button><pre id="result"></pre><button class="back">Zurück</button></section>
 <section class="side" data-view="tasten" aria-label="Steuerung"><h2>Steuerung</h2><h3>Touch-Tasten</h3><div id="padStyles" role="group" aria-label="Stil der Touch-Tasten"></div><h3>Tastatur</h3><div id="binds"></div><p class="note" id="bindNote" aria-live="polite"></p><button id="bindReset">Tastatur zurücksetzen</button><button class="back">Zurück</button></section>
 <section class="side" data-view="gfx" id="gfxMenu" aria-label="Grafik"><h2>Grafik</h2><div id="levels" role="group" aria-label="Qualitätsstufe"></div><div id="effects" role="group" aria-label="Einzelne Effekte"></div><button class="back">Zurück</button></section>
 <div id="load"><h1>Abendfahrt</h1><p id="loadText">Wird geladen</p></div>
@@ -204,14 +204,24 @@ const U = {
 // ---------- Dunst: blau im Schatten, warm Richtung Sonne ----------
 const hazeColor = Fn( ( [ dir ] ) => {
 	const s = max( dot( dir, U.sun ), 0 );
-	return mix( vec3( 0.50, 0.64, 1.10 ), vec3( 1.20, 0.90, 1.02 ), smoothstep( - 0.25, 0.75, dot( dir, U.sun ) ) )
-		.add( vec3( 2.0, 1.05, 0.5 ).mul( pow( s, 9 ).mul( 0.9 ) ) );
+	return mix( vec3( ...THEME.haze[ 0 ] ), vec3( ...THEME.haze[ 1 ] ), smoothstep( - 0.25, 0.75, dot( dir, U.sun ) ) )
+		.add( vec3( ...THEME.haze[ 2 ] ).mul( pow( s, 9 ) ) );
 } );
-const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( - 0.00013 ) ).oneMinus().mul( 0.86 ) ); };
+const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( - THEME.haze[ 3 ] ) ).oneMinus().mul( THEME.haze[ 4 ] ) ); };
 
 // Farben werden vor dem Zusammenfassen der 4 Messpunkte gestaucht. Sonst ueberstrahlt heller Schnee die Kantenglaettung.
 const squeeze = c => c.div( max( c.r, max( c.g, c.b ) ).add( 1 ) );
 const unsqueeze = c => c.div( max( c.r, max( c.g, c.b ) ).min( 0.985 ).oneMinus() );
+
+// ===== 03-thema.js =====
+// ---------- Stimmung und Form je Strecke. Nur Zahlen, damit die Physik es ohne Grafik laden kann ----------
+// haze: Dunst kalt/warm/Richtung Sonne, Dichte, Grenze. glow: Licht auf fernen Bergen. sky null = Himmelsfoto, sonst [Zenit, Horizont, Art]
+const THEMES = {
+	steilklamm: { sun: [ 0.88, 0.21, - 0.40 ], sunColor: [ 1.0, 0.70, 0.45 ], sunPower: 10.5, sunFar: [ 0.80, 0.30, 0.50 ], env: 0.62, exposure: 0.50, sky: null, haze: [ [ 0.50, 0.64, 1.10 ], [ 1.20, 0.90, 1.02 ], [ 1.8, 0.945, 0.45 ], 0.00013, 0.86 ], glow: [ 4.4, 2.35, 1.45 ], spark: 1, air: [ 2.3, 1.25, 0.62 ], puff: [ [ 0.42, 0.52, 0.86 ], [ 2.5, 1.95, 1.5 ] ], flakes: [ 1, 1, [ 1.25, 1.12, 1.05 ] ], grade: { sat: 1.14, cool: [ - 0.012, 0.0, 0.034 ], warm: [ 0.012, 0.002, - 0.008 ], contrast: 0.20 } },
+	...( typeof DRAFTS === 'undefined' ? {} : DRAFTS )
+};
+const THEME = { ...THEMES.steilklamm, ...THEMES[ globalThis.skiLook ] };
+SUN.set( ...THEME.sun ).normalize(); SUN_FAR.set( ...THEME.sunFar ).normalize();
 
 // ===== 05-qualitaet.js =====
 // ---------- Grafikeffekte und Qualitaetsstufen ----------
@@ -231,7 +241,7 @@ function resolveFx() {
 }
 resolveFx();
 // Farbstimmung je Strecke
-const GRADE = { sat: 1.14, cool: [ - 0.012, 0.0, 0.034 ], warm: [ 0.012, 0.002, - 0.008 ], contrast: 0.20 };
+const GRADE = THEME.grade;
 
 // ---------- Aufloesung nachregeln ----------
 // Bildrate einer Sekunde ohne die paar laengsten Bilder: einzelne Haenger (Nachladen, Schattenwechsel) zaehlen nicht
@@ -251,7 +261,7 @@ function makeTuner( get, set ) {
 // ---------- Streckenverlauf. s = Meter bergab (Welt-z = -s), u = seitlicher Abstand zur Mittellinie ----------
 const S0 = - 100, S1 = 1640, RUN0 = - 12, RUN1 = 1500; // Start 50 m vor dem ersten Tor
 const DL = 900; // um so viel rueckt die ferne Landschaft talwaerts
-const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
+const slopeAt = s => THEME.slope ? THEME.slope( s ) : 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
 const profile = ( () => {
 	const n = 7200, off = 900, t = new Float32Array( n ); let y = 0;
 	const sl = s => {
@@ -263,24 +273,24 @@ const profile = ( () => {
 	const ref = t[ off ]; for ( let i = 0; i < n; i ++ ) t[ i ] -= ref;
 	return s => { const f = clampN( s + off, 0, n - 2 ), i = Math.floor( f ); return t[ i ] + ( t[ i + 1 ] - t[ i ] ) * ( f - i ); };
 } )();
-const centerX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
+const centerX = s => THEME.center ? THEME.center( s ) : trackX( s ), trackX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
 // Klamm: enge Felsschlucht
 const GORGE = [ 850, 890, 980, 1020 ], gorge = s => sstep( GORGE[ 0 ], GORGE[ 1 ], s ) * ( 1 - sstep( GORGE[ 2 ], GORGE[ 3 ], s ) );
-const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
+const halfWidth = s => THEME.half ? THEME.half( s ) : 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
 
 // Schanzen: Kante bei s, Rampe davor
-const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 }, { s: 800, u: 0, w: 5.5, h: 1.15, len: 12 }, { s: 1425, u: 0, w: 6, h: 1.25, len: 13 } ];
+const KICKERS = THEME.kickers ?? [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 }, { s: 800, u: 0, w: 5.5, h: 1.15, len: 12 }, { s: 1425, u: 0, w: 6, h: 1.25, len: 13 } ];
 function kickerHeight( u, s ) {
 	let y = 0;
 	for ( const k of KICKERS ) { const d = s - k.s; if ( d < - k.len || d > 1.5 ) continue; y += k.h * ( d <= 0 ? Math.pow( 1 + d / k.len, 1.7 ) : 1 - d / 1.5 ) * sstep( k.w + 1.2, k.w - 0.4, Math.abs( u - k.u ) ); }
 	return y;
 }
 // Fangnetze: [von, bis, Seite, Abstand zum Pistenrand]
-const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
+const NETS = THEME.nets ?? [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
 // Felswaende der Klamm halten wie ein Netz, sind aber hart
 const WALLS = [ [ 862, 1008, - 1, 1.9 ], [ 862, 1008, 1, 1.9 ] ];
 // Hindernisse auf der Piste (nur auf dieser Strecke)
-const HAZARDS = [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
+const HAZARDS = THEME.hazards ?? [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
 // Hindernisse, nach s in 4-m-Faechern abgelegt
 const obstacles = new Map(), addObstacle = ( x, s, r ) => { const k = Math.floor( s / 4 ); if ( ! obstacles.has( k ) ) obstacles.set( k, [] ); obstacles.get( k ).push( { x, s, r } ); };
 
@@ -568,14 +578,14 @@ function makeSnowMaterial() {
 	const through = pow( max( dot( V.negate(), U.sun ), 0 ), 5 );
 	const lit = varying( attribute( 'aSun', 'float' ) );
 	const sss = vec3( 0.36, 0.40, 0.56 ).mul( wrap.mul( 0.34 ) ).add( vec3( 1, 0.66, 0.42 ).mul( through.mul( 0.22 ) ) );
-	m.emissiveNode = sss.mul( fxUniform.sss ).add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( fxUniform.glitter ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() );
+	m.emissiveNode = sss.mul( fxUniform.sss ).add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( fxUniform.glitter ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() ).mul( THEME.spark );
 	m.mrtNode = mrt( { output: vec4( squeeze( mix( output.rgb, mirrored.rgb, mirrored.a ).max( 0 ) ), output.a ) } ); // Spiegelbild ersetzt das Schneelicht
 	m.receivedShadowNode = Fn( ( [ sh ] ) => sh.mul( riderShadow() ).mul( lit ) );
 	return m;
 }
 
 // ---------- Berge in der Ferne ----------
-const farGlow = ( n, lit ) => vec3( 4.4, 2.35, 1.45 ).mul( max( dot( n, uniform( SUN_FAR ) ), 0 ) ).mul( lit );
+const farGlow = ( n, lit ) => vec3( ...THEME.glow ).mul( max( dot( n, uniform( SUN_FAR ) ), 0 ) ).mul( lit );
 function makeMountainMaterial() {
 	const m = new THREE.MeshStandardNodeMaterial( { metalness: 0 } );
 	const wp = positionWorld, n0 = normalize( normalWorld ), lit = varying( attribute( 'aSun', 'float' ) );
@@ -592,6 +602,24 @@ function makeMountainMaterial() {
 	m.roughnessNode = float( 0.9 );
 	m.receivedShadowNode = Fn( () => float( 0 ) );
 	return m;
+}
+
+// ===== 25-himmel.js =====
+// ---------- Gerechneter Himmel: Farbverlauf, Wolken, Sterne, Mond, Polarlicht. Liefert [Umgebungslicht, Himmelsfarbe] ----------
+function makeSky() {
+	const k = THEME.sky, W = 64, H = 32, d = new Float32Array( W * H * 4 ), top = k.top, hor = k.horizon, gnd = k.ground, v = new THREE.Vector3();
+	for ( let j = 0; j < H; j ++ ) for ( let i = 0; i < W; i ++ ) { const el = ( ( j + 0.5 ) / H - 0.5 ) * Math.PI, az = ( ( i + 0.5 ) / W - 0.5 ) * TAU; v.set( Math.cos( el ) * Math.cos( az ), Math.sin( el ), Math.cos( el ) * Math.sin( az ) ); const t = Math.pow( Math.max( 0, v.y ), 0.55 ), g = sstep( 0.02, - 0.06, v.y ), s = Math.pow( Math.max( 0, v.dot( SUN ) ), 24 ) * k.halo; for ( let c = 0; c < 3; c ++ ) d[ ( j * W + i ) * 4 + c ] = lerp( lerp( hor[ c ], top[ c ], t ), gnd[ c ], g ) + s * THEME.sunColor[ c ]; d[ ( j * W + i ) * 4 + 3 ] = 1; }
+	const env = new THREE.DataTexture( d, W, H, THREE.RGBAFormat, THREE.FloatType ); env.mapping = THREE.EquirectangularReflectionMapping; env.minFilter = env.magFilter = THREE.LinearFilter; env.needsUpdate = true;
+	const color = Fn( () => {
+		const q = normalize( positionWorld.sub( cameraPosition ) ), y = q.y.max( 0 ), c = mix( vec3( ...hor ), vec3( ...top ), pow( y, 0.55 ) ).toVar(), s = max( dot( q, U.sun ), 0 ), p = q.xz.div( y.add( 0.22 ) );
+		if ( k.clouds ) { const n = N( p.mul( vec2( 0.05, 0.11 ) ) ).a.mul( 0.6 ).add( N( p.mul( vec2( 0.17, 0.33 ) ) ).b.mul( 0.4 ) ); c.assign( mix( c, vec3( ...k.cloudColor ), smoothstep( 0.48, 0.80, n ).mul( k.clouds ).mul( smoothstep( 0.02, 0.2, y ) ) ) ); }
+		if ( k.stars ) { const g = p.mul( 70 ), id = floor( g ), h = fract( sin( dot( id, vec2( 127.1, 311.7 ) ) ).mul( 43758.5 ) ), o = fract( g ).sub( 0.5 ); c.addAssign( vec3( 0.9, 0.95, 1.2 ).mul( smoothstep( 0.972, 1, h ) ).mul( smoothstep( 0.22, 0.05, length( o ) ) ).mul( k.stars ).mul( smoothstep( 0.06, 0.3, y ) ) ); }
+		if ( k.aurora ) { // Vorhaenge: schmale Baender, nach oben auslaufend
+			for ( const [ f, off, amp ] of [ [ 1.0, 0.42, 1 ], [ 1.7, 0.60, 0.6 ] ] ) { const az = atan( q.x, q.z.negate() ), wob = N( vec2( az.mul( 0.10 * f ).add( U.time.mul( 0.0015 ) ), off ) ).a.sub( 0.5 ).mul( 0.55 ), low = float( 0.03 ).add( off * 0.24 ).add( wob ), e = y.sub( low ), ray = N( vec2( az.mul( 1.3 * f ).add( U.time.mul( 0.004 ) ), 0.3 ) ).b.mul( 0.75 ).add( 0.35 ); const band = smoothstep( 0, 0.035, e ).mul( exp( e.max( 0 ).mul( - 7 ) ) ).mul( ray ); c.addAssign( mix( vec3( 0.10, 1.0, 0.42 ), vec3( 0.55, 0.16, 0.85 ), smoothstep( 0.04, 0.26, e ) ).mul( band ).mul( k.aurora * amp ) ); } }
+		c.assign( mix( c, hazeColor( q ), smoothstep( k.fogTo ?? 0.13, 0, q.y ).mul( k.fogMix ?? 0.6 ) ) );
+		return c.add( vec3( ...THEME.sunColor ).mul( pow( s, 300 ).mul( k.disc * 0.05 ).add( smoothstep( k.discSize ?? 0.99965, ( k.discSize ?? 0.99965 ) + 0.0002, s ).mul( k.disc ) ) ) );
+	} )();
+	return [ env, color ];
 }
 
 // ===== 30-umgebung.js =====
@@ -677,7 +705,7 @@ function farSpruceGeometry() {
 	return b.build();
 }
 
-const isClear = ( x, s, r ) => hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
+const isClear = ( x, s, r ) => ( ! THEME.clear || THEME.clear( x - centerX( s ), s ) ) && hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
 const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 }, { s: 1566, u: 37 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
 
 const treeGroups = []; let farForest = null;
@@ -693,7 +721,7 @@ function addTrees() {
 	mat.colorNode = vec4( t.rgb.mul( mix( ao.mul( 0.95 ), vec3( 1 ), snowy.mul( 0.55 ) ) ), t.a.mul( dist.mul( 0.012 ).add( 1 ) ) );
 	mat.aoNode = ao.r;
 	const back = pow( max( dot( normalize( positionWorld.sub( cameraPosition ) ), U.sun ), 0 ), 3 );
-	mat.emissiveNode = mix( vec3( 0.05, 0.07, 0.02 ), vec3( 0.55, 0.40, 0.28 ), snowy ).mul( back ).mul( ao.r ).mul( 0.5 );
+	mat.emissiveNode = mix( vec3( 0.05, 0.07, 0.02 ), vec3( 0.55, 0.40, 0.28 ), snowy ).mul( back ).mul( ao.r ).mul( 0.5 * THEME.spark );
 	// Normale nicht spiegeln: Zweige sollen von beiden Seiten gleich beleuchtet sein
 	mat.normalNode = normalize( cameraViewMatrix.mul( vec4( normalize( normalWorld ).mul( select( frontFacing, 1, - 1 ) ), 0 ) ).xyz );
 
@@ -1338,7 +1366,7 @@ const spray = ( () => {
 	const d = varying( id ), rr = varying( r.div( ip.w.max( 0.001 ) ) ), p = uv().sub( 0.5 ), l = length( p ).mul( 2 );
 	const n = N( p.mul( 0.34 ).add( d.w ) ).b, n2 = N( p.mul( 0.9 ).add( d.w.mul( 1.7 ) ) ).a;
 	const soft = smoothstep( 1, 0.1, l.add( n.sub( 0.5 ).mul( 1.1 ) ) ).mul( n2.mul( 0.9 ).add( 0.45 ) ), grain = smoothstep( 0.9, 0.5, l );
-	m.colorNode = mix( vec3( 0.42, 0.52, 0.86 ), vec3( 2.5, 1.95, 1.5 ), smoothstep( - 0.45, 0.5, rr.x.mul( 0.8 ).add( rr.y.mul( 0.6 ) ).add( n.sub( 0.5 ).mul( 0.7 ) ) ).mul( 0.8 ).add( 0.1 ) );
+	m.colorNode = mix( vec3( ...THEME.puff[ 0 ] ), vec3( ...THEME.puff[ 1 ] ), smoothstep( - 0.45, 0.5, rr.x.mul( 0.8 ).add( rr.y.mul( 0.6 ) ).add( n.sub( 0.5 ).mul( 0.7 ) ) ).mul( 0.8 ).add( 0.1 ) );
 	m.opacityNode = mix( soft, grain, d.z ).mul( d.x ).clamp( 0, 1 );
 	const mesh = new THREE.Mesh( g, m ); mesh.frustumCulled = false; mesh.renderOrder = 5; scene.add( mesh );
 	const P = Array.from( { length: PUFFS }, () => ( { life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, g: 0, r: 0, a: 0, w: Math.random() } ) ); let head = 0;
@@ -1357,13 +1385,13 @@ const spray = ( () => {
 
 // ---------- Einzelne Flocken in der Luft, bei Tempo zu Strichen gezogen ----------
 ( () => {
-	const n = MOBILE ? 260 : 380, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry( 1, 1 ), R = makeRandom( 3 ), seed = new Float32Array( n * 3 ).map( R ); g.index = q.index; g.setAttribute( 'position', q.attributes.position ); g.setAttribute( 'uv', q.attributes.uv ); g.setAttribute( 'iSeed', new THREE.InstancedBufferAttribute( seed, 3 ) ); g.instanceCount = n;
+	const n = ( MOBILE ? 260 : 380 ) * ( THEME.flakes[ 1 ] > 1 ? 4 : 1 ), g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry( 1, 1 ), R = makeRandom( 3 ), seed = new Float32Array( n * 3 ).map( R ); g.index = q.index; g.setAttribute( 'position', q.attributes.position ); g.setAttribute( 'uv', q.attributes.uv ); g.setAttribute( 'iSeed', new THREE.InstancedBufferAttribute( seed, 3 ) ); g.instanceCount = n;
 	const m = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide } ), box = vec3( 26, 14, 26 ), sd = attribute( 'iSeed', 'vec3' );
 	const c = fract( sd.add( vec3( 0.35, - 0.5, 0.25 ).mul( U.time ).div( box ).mul( sd.y.add( 0.6 ) ) ).sub( cameraPosition.div( box ) ) ).sub( 0.5 ).mul( box ).add( cameraPosition );
-	const a = cameraViewMatrix.mul( vec4( c, 1 ) ).xyz, b = cameraViewMatrix.mul( vec4( c.add( U.wind.mul( 0.011 ) ), 1 ) ).xyz, d = b.xy.sub( a.xy ), L = length( d ).max( 1e-4 ), dir = d.div( L ), nrm = vec2( dir.y.negate(), dir.x ), sz = sd.z.mul( 0.010 ).add( 0.007 );
+	const a = cameraViewMatrix.mul( vec4( c, 1 ) ).xyz, b = cameraViewMatrix.mul( vec4( c.add( U.wind.mul( 0.011 ) ), 1 ) ).xyz, d = b.xy.sub( a.xy ), L = length( d ).max( 1e-4 ), dir = d.div( L ), nrm = vec2( dir.y.negate(), dir.x ), sz = sd.z.mul( 0.010 ).add( 0.007 ).mul( THEME.flakes[ 0 ] );
 	const t = positionGeometry.y.add( 0.5 ), pos = mix( a, b, t ).add( vec3( dir.mul( positionGeometry.y.mul( sz ) ).add( nrm.mul( positionGeometry.x.mul( sz ) ) ), 0 ) );
 	m.vertexNode = cameraProjectionMatrix.mul( vec4( pos, 1 ) ); const dz = varying( a.z.negate() );
-	m.colorNode = vec3( 1.25, 1.12, 1.05 ); m.opacityNode = smoothstep( 0.5, 0.1, abs( uv().x.sub( 0.5 ) ) ).mul( smoothstep( 1.2, 3, dz ) ).mul( smoothstep( 13, 7, dz ) ).mul( 0.42 );
+	m.colorNode = vec3( ...THEME.flakes[ 2 ] ); m.opacityNode = smoothstep( 0.5, 0.1, abs( uv().x.sub( 0.5 ) ) ).mul( smoothstep( 1.2, 3, dz ) ).mul( smoothstep( 13, 7, dz ) ).mul( Math.min( 0.95, 0.42 * THEME.flakes[ 1 ] ) );
 	const mesh = new THREE.Mesh( g, m ); mesh.frustumCulled = false; mesh.renderOrder = 6; scene.add( mesh );
 } )();
 
@@ -1422,7 +1450,7 @@ function makePipeline( renderer, camera, sun ) {
 		const glow = FX.glow ? bloom( vec4( unsqueeze( colT.rgb ).min( 14 ), 1 ), 0.11, 0.5, 4.5 ) : null; if ( glow ) parts.push( [ glow, 0.5 ] );
 		const graded = Fn( () => {
 			const c = moved().toVar(), q = suv.sub( 0.5 );
-			if ( half ) { const h = half.sample( suv ); if ( FX.ao ) c.mulAssign( mix( vec3( 0.22, 0.27, 0.40 ), vec3( 1 ), h.r ) ); if ( FX.rays ) c.addAssign( vec3( 2.3, 1.25, 0.62 ).mul( h.b ).mul( dot( c, vec3( 0.3 ) ).mul( 0.7 ).add( 1 ).reciprocal() ) );/* heller Schnee wird kaum ueberstrahlt */ }
+			if ( half ) { const h = half.sample( suv ); if ( FX.ao ) c.mulAssign( mix( vec3( 0.22, 0.27, 0.40 ), vec3( 1 ), h.r ) ); if ( FX.rays ) c.addAssign( vec3( ...THEME.air ).mul( h.b ).mul( dot( c, vec3( 0.3 ) ).mul( 0.7 ).add( 1 ).reciprocal() ) );/* heller Schnee wird kaum ueberstrahlt */ }
 			if ( glow ) c.addAssign( glow.rgb );
 			c.mulAssign( dot( q, q ).mul( 0.55 ).oneMinus() );
 			if ( FX.lines ) { // feine Striche vom Fluchtpunkt nach aussen, erst ab etwa 100 km/h
@@ -1504,11 +1532,12 @@ function makeSound( ctx ) {
 	const layer = ( buf, offset, to, ...chain ) => { const s = ctx.createBufferSource(), g = gain( 0 ); s.buffer = buf; s.loop = true; [ s, ...chain, g, to ].reduce( ( a, b ) => a.connect( b ) ); s.start( 0, offset ); return { s, f: chain[ 0 ], g: g.gain }; };
 	const edgePan = ctx.createStereoPanner ? ctx.createStereoPanner() : gain( 1 ); edgePan.connect( out );
 	const wind = layer( hiss, 0, out, filter( 'bandpass', 200, 0.6 ) ), howl = layer( hiss, 1.3, out, filter( 'bandpass', 900, 3.5 ) ), glide = layer( hiss, 2.1, out, filter( 'highpass', 2400 ), filter( 'lowpass', 6500 ) );
-	const crunch = layer( grains, 0, edgePan, filter( 'bandpass', 1300, 0.6 ) ), carve = layer( hiss, 0.7, edgePan, filter( 'bandpass', 1000, 0.8 ) ), ice = layer( hiss, 3.1, edgePan, filter( 'bandpass', 5200, 3 ) ), powder = layer( hiss, 1.9, out, filter( 'lowpass', 420 ) );
+	const crunch = layer( grains, 0, edgePan, filter( 'bandpass', 1300, 0.6 ) ), carve = layer( hiss, 0.7, edgePan, filter( 'bandpass', 1000, 0.8 ) ), slice = layer( hiss, 2.7, edgePan, filter( 'bandpass', 3200, 1.1 ), filter( 'highpass', 1500 ) ), ice = layer( hiss, 3.1, edgePan, filter( 'bandpass', 5200, 3 ) ), powder = layer( hiss, 1.9, out, filter( 'lowpass', 420 ) );
 	const go = ( p, v, t = 0.06 ) => p.setTargetAtTime( v, ctx.currentTime, t );
 	// Kurze Klaenge
 	const tone = ( f, at, len, vol, type = 'sine', to = f ) => { const o = ctx.createOscillator(), g = gain( 0 ), t = ctx.currentTime + at; o.type = type; o.frequency.setValueAtTime( f, t ); if ( to !== f ) o.frequency.exponentialRampToValueAtTime( to, t + len ); g.gain.setValueAtTime( 0, t ); g.gain.linearRampToValueAtTime( vol, t + 0.006 ); g.gain.exponentialRampToValueAtTime( 0.0001, t + len ); o.connect( g ).connect( out ); o.start( t ); o.stop( t + len + 0.02 ); };
 	const burst = ( f, len, vol, type = 'lowpass' ) => { const s = ctx.createBufferSource(), q = filter( type, f ), g = gain( 0 ), t = ctx.currentTime; s.buffer = hiss; g.gain.setValueAtTime( vol, t ); g.gain.exponentialRampToValueAtTime( 0.0001, t + len ); s.connect( q ).connect( g ).connect( out ); s.start( t, Math.random() * 2, len + 0.02 ); };
+	let armed = true; const cut = ( vol, edge ) => { const s = ctx.createBufferSource(), f = filter( 'bandpass', 1400, 1.6 ), g = gain( 0 ), t = ctx.currentTime; s.buffer = hiss; f.frequency.setValueAtTime( 1400, t ); f.frequency.exponentialRampToValueAtTime( 5600, t + 0.16 ); g.gain.setValueAtTime( 0.0001, t ); g.gain.exponentialRampToValueAtTime( vol, t + 0.05 ); g.gain.exponentialRampToValueAtTime( 0.0001, t + 0.34 ); s.connect( f ).connect( g ).connect( edgePan ); s.start( t, Math.random() * 3, 0.36 ); };
 	const CUES = {
 		tick: () => tone( 620, 0, 0.16, 0.30 ), los: () => tone( 930, 0, 0.5, 0.34 ),
 		tor: () => { tone( 1175, 0, 0.16, 0.11 ); tone( 1568, 0.06, 0.24, 0.11 ); }, verpasst: () => { tone( 233, 0, 0.2, 0.26, 'triangle' ); tone( 175, 0.15, 0.34, 0.26, 'triangle' ); },
@@ -1516,14 +1545,105 @@ function makeSound( ctx ) {
 		land: v => { tone( 95, 0, 0.22, 0.25 + 0.45 * v, 'sine', 42 ); burst( 1300, 0.28, 0.25 + 0.4 * v ); }, crash: () => { tone( 80, 0, 0.35, 0.6, 'sine', 35 ); burst( 900, 0.9, 0.7 ); burst( 3000, 0.35, 0.25, 'bandpass' ); }
 	};
 	return {
-		ctx, volume( v ) { go( out.gain, v * v * 1.5, 0.03 ); }, cue( name, v = 1 ) { CUES[ name ]?.( v ); },
+		ctx, lim, volume( v ) { go( out.gain, v * v * 1.5, 0.03 ); }, cue( name, v = 1 ) { CUES[ name ]?.( v ); },
 		// v m/s, edge -1..1, slip rad, ice/deep/fall 0..1, air, on = Fahrgeraeusche an
 		frame( { v = 0, edge = 0, slip = 0, ice: onIce = 0, deep = 0, fall = 0, air = false, on = true } ) {
 			const q = Math.min( v / 42, 1.15 ), a = Math.abs( edge ), touch = on && ! air ? 1 : 0, press = Math.min( 1, a + Math.abs( slip ) * 1.6 ), move = Math.min( 1, v / 14 );
 			go( wind.f.frequency, 190 + 900 * q, 0.15 ); go( wind.g, on ? 0.03 + 0.75 * q ** 1.7 : 0, 0.15 ); go( howl.f.frequency, 620 + 950 * q, 0.2 ); go( howl.g, on ? 0.30 * q ** 3 : 0, 0.2 );
 			go( glide.g, touch * 0.06 * move * ( 1 - press * 0.5 ) ); go( crunch.s.playbackRate, 0.75 + 0.9 * q, 0.1 ); go( crunch.f.frequency, 900 + 1300 * q + 500 * a, 0.1 );
-			go( crunch.g, touch * move * ( 0.14 + 1.9 * press ** 1.4 ) * ( 1 - 0.92 * onIce ), 0.04 ); go( carve.f.frequency, 700 + 1100 * q, 0.1 ); go( carve.g, touch * move * 0.60 * press ** 1.8 * ( 1 - 0.85 * onIce ), 0.05 );
+			go( crunch.g, touch * move * ( 0.12 + 0.62 * press ** 1.4 ) * ( 1 - 0.92 * onIce ), 0.04 ); go( slice.f.frequency, 2100 + 2100 * q + 900 * press, 0.07 ); go( slice.g, touch * move * 1.05 * press ** 1.6 * ( 1 - 0.8 * onIce ), 0.045 );
+			// Kante greift: kurzer, heller Schnitt
+			if ( touch && v > 6 && press > 0.45 && armed ) { armed = false; cut( 0.20 + 0.34 * move, edge ); } else if ( press < 0.2 ) armed = true;
+			go( carve.f.frequency, 700 + 1100 * q, 0.1 ); go( carve.g, touch * move * 0.60 * press ** 1.8 * ( 1 - 0.85 * onIce ), 0.05 );
 			go( ice.g, touch * move * onIce * ( 0.10 + 1.7 * press ), 0.05 ); go( powder.g, touch * move * 1.1 * Math.max( deep, fall ), 0.06 ); if ( edgePan.pan ) go( edgePan.pan, edge * 0.3, 0.08 );
+		}
+	};
+}
+
+// ===== 58-musik.js =====
+// ---------- Radio: zwei Sender, live aus Schwingungen erzeugt (keine Audiodateien) ----------
+// House: eigene, gewuerfelte Stuecke. Huette: eigene Stuecke und gemeinfreie Klassiker (O du lieber Augustin; Donauwalzer, J. Strauss Sohn 1866)
+const STATIONS = [ [ 'aus', 'Aus' ], [ 'house', 'House' ], [ 'huette', 'Hüttengaudi' ] ];
+const SONGS = ( () => {
+	// Melodie als Text: Takte mit |, Ton:Schlaege, - = Pause. Tonnamen wie c4, f#5, bb4
+	const N = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, tone = q => 12 * ( + q.slice( - 1 ) + 1 ) + N[ q[ 0 ] ] + ( q[ 1 ] === '#' ? 1 : q.length > 2 && q[ 1 ] === 'b' ? - 1 : 0 );
+	const tune = ( txt, beats ) => txt.trim().split( '|' ).map( bar => { let at = 0; const l = bar.trim().split( /\s+/ ).map( w => { const [ n, d = '1' ] = w.split( ':' ), e = { at, len: + d, m: n === '-' ? null : tone( n ) }; at += + d; return e; } ); if ( Math.abs( at - beats ) > 1e-6 ) throw new Error( 'Takt geht nicht auf: ' + bar ); return l; } );
+	const song = ( name, beats, bpm, key, chords, txt ) => ( { name, beats, bpm, key, chords: chords.trim().split( /\s+/ ), bars: tune( txt, beats ) } );
+	return [
+		song( 'Gipfelpolka', 2, 118, 5, 'F F C7 C7 C7 C7 F F F F Bb Bb F C7 F F Bb Bb F F C7 C7 F F Bb Bb F F C7 C7 F F', `
+			c5:.5 a4:.5 f4:.5 a4:.5 | c5:.5 c5:.5 a4 | bb4:.5 g4:.5 e4:.5 g4:.5 | bb4:.5 bb4:.5 g4 | e5:.5 d5:.5 bb4:.5 g4:.5 | e5:.5 d5:.5 bb4 | a4:.5 c5:.5 f5:.5 c5:.5 | a4 - | c5:.5 a4:.5 f4:.5 a4:.5 | c5:.5 c5:.5 f5 | d5:.5 bb4:.5 f4:.5 bb4:.5 | d5:.5 d5:.5 f5 | c5:.5 f5:.5 a5:.5 f5:.5 | g5:.5 e5:.5 d5:.5 e5:.5 | f5 c5 | f5 - |
+			d5 f5 | bb5:1.5 a5:.5 | a5 c5 | f5 - | e5:.5 f5:.5 g5:.5 e5:.5 | bb5 g5 | a5:.5 g5:.5 f5:.5 e5:.5 | f5 c5 | d5 f5 | bb5:1.5 a5:.5 | a5 f5 | c5 - | e5:.5 g5:.5 bb5:.5 g5:.5 | e5:.5 d5:.5 c5:.5 e5:.5 | f5 a5 | f5 -` ),
+		song( 'O du lieber Augustin', 3, 176, 5, 'F F C7 F F F C7 F C7 F C7 F F F C7 F', 'c5:1.5 d5:.5 c5:.5 bb4:.5 | a4 f4 f4 | g4 c4 c4 | a4 f4 f4 | c5:1.5 d5:.5 c5:.5 bb4:.5 | a4 f4 f4 | g4 c4 c4 | f4:2 - | g4 c4 c4 | a4 f4 f4 | g4 c4 c4 | a4 f4 f4 | c5:1.5 d5:.5 c5:.5 bb4:.5 | a4 f4 f4 | g4 c4 c4 | f4:2 -' ),
+		song( 'Schunkelwalzer', 3, 168, 7, 'G G D7 D7 D7 D7 G G G G C C G D7 G G C C G G D7 D7 G G C C G G D7 D7 G G', `
+			b4:2 d5 | g5:2 d5 | c5:2 a4 | f#4:3 | a4:2 c5 | e5:2 d5 | b4:3 | d5:2 - | b4:2 d5 | g5:2 f#5 | e5:2 c5 | g4:3 | b4:2 d5 | c5:2 a4 | g4:3 | g4:2 - |
+			e5 g5 e5 | c5:2 e5 | d5 b4 g4 | d5:3 | a4 c5 f#5 | a5:2 f#5 | g5 d5 b4 | d5:2 - | e5 g5 e5 | c5:2 e5 | d5 g5 b5 | b5:2 g5 | a5:2 f#5 | d5:2 f#5 | g5:3 | g5:2 -` ),
+		song( 'An der schönen blauen Donau', 3, 172, 2, 'D D D D D D A7 A7 A7 A7 A7 A7 A7 A7 D D D D D D D D G G Em Em D D D A7 A7 D', `
+			d4 f#4 a4 | a4:2 a5 | a5 - f#5 | f#5 - d4 | d4 f#4 a4 | a4:2 a5 | a5 - g5 | g5 - c#4 | c#4 e4 b4 | b4:2 b5 | b5 - g5 | g5 - c#4 | c#4 e4 b4 | b4:2 b5 | b5 - f#5 | f#5 - d4 |
+			d4 f#4 a4 | d5:2 d6 | d6 - a5 | a5 - d4 | d4 f#4 a4 | d5:2 d6 | d6 - b5 | b5 - e4 | e4 g4 b4 | b4:3 | - g#4 a4 | f#5:3 | f#5 d5 f#4 | f#4:2 e4 | b4:2 a4 | d4:2 -` )
+	];
+} )();
+function makeRadio( ctx, dest ) {
+	const rate = ctx.sampleRate, hz = m => 440 * 2 ** ( ( m - 69 ) / 12 ), gain = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, filter = ( type, f, q = 0.7 ) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
+	const out = gain( 0 ), station = gain( 1 ), duck = gain( 1 ), dry = gain( 1 ), wet = gain( 0.30 ), echo = ctx.createDelay( 1 ), fb = gain( 0.36 ), hall = ctx.createConvolver(); out.connect( dest ); station.connect( out ); dry.connect( station ); duck.connect( dry );
+	{ const n = Math.floor( rate * 1.6 ), b = ctx.createBuffer( 2, n, rate ); for ( let c = 0; c < 2; c ++ ) { const d = b.getChannelData( c ); let lp = 0; for ( let i = 0; i < n; i ++ ) { lp += ( ( Math.random() * 2 - 1 ) - lp ) * 0.45; d[ i ] = lp * Math.exp( - i / rate * 3.6 ); } } hall.buffer = b; } hall.connect( wet ).connect( station ); echo.connect( fb ).connect( echo ); echo.connect( gain( 0.5 ) ).connect( station ); fb.connect( hall );
+	const hiss = ctx.createBuffer( 1, rate, rate ); { const d = hiss.getChannelData( 0 ); for ( let i = 0; i < rate; i ++ ) d[ i ] = Math.random() * 2 - 1; }
+	// Bausteine
+	const env = ( t, a, len, rel, v ) => { const g = gain( 0 ); g.gain.setValueAtTime( 0, t ); g.gain.linearRampToValueAtTime( v, t + a ); g.gain.setValueAtTime( v, Math.max( t + a, t + len ) ); g.gain.exponentialRampToValueAtTime( 0.0005, Math.max( t + a, t + len ) + rel ); return g; };
+	const osc = ( type, f, t, end, to, cents = 0 ) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime( f, t ); o.detune.value = cents; o.connect( to ); o.start( t ); o.stop( end ); return o; };
+	const noise = ( t, len, v, type, f, to, q ) => { const s = ctx.createBufferSource(), g = env( t, 0.001, 0, len, v ); s.buffer = hiss; s.connect( filter( type, f, q ) ).connect( g ).connect( to ); s.start( t, Math.random() * 0.5 ); s.stop( t + len + 0.02 ); };
+	const I = {
+		kick( t, v = 1 ) { const g = env( t, 0.002, 0.05, 0.25, 0.85 * v ), o = osc( 'sine', 165, t, t + 0.34, g ); o.frequency.exponentialRampToValueAtTime( 47, t + 0.09 ); g.connect( dry ); noise( t, 0.012, 0.25 * v, 'highpass', 3000, dry ); duck.gain.setValueAtTime( 0.32, t ); duck.gain.linearRampToValueAtTime( 1, t + 0.26 ); },
+		hat( t, open, v = 1 ) { noise( t, open ? 0.16 : 0.035, ( open ? 0.15 : 0.10 ) * v, 'highpass', 8200, dry ); },
+		clap( t ) { for ( const d of [ 0, 0.011, 0.023 ] ) noise( t + d, d ? 0.13 : 0.02, 0.20, 'bandpass', 1500, dry, 1.1 ); noise( t, 0.16, 0.10, 'bandpass', 1900, hall ); },
+		bass( t, m, len ) { const f = filter( 'lowpass', 220, 5 ), g = env( t, 0.005, len * 0.7, 0.07, 0.34 ); f.frequency.setValueAtTime( 900, t ); f.frequency.exponentialRampToValueAtTime( 180, t + len ); osc( 'sawtooth', hz( m ), t, t + len + 0.1, f ); osc( 'sine', hz( m ), t, t + len + 0.1, f ); f.connect( g ).connect( duck ); },
+		stab( t, notes, len, open, v = 1 ) { const f = filter( 'lowpass', open, 2.5 ), g = env( t, 0.006, len * 0.5, 0.16, 0.075 * v ); f.frequency.setValueAtTime( open * 1.9, t ); f.frequency.exponentialRampToValueAtTime( open * 0.6, t + len + 0.1 ); for ( const m of notes ) for ( const c of [ - 9, 8 ] ) osc( 'sawtooth', hz( m ), t, t + len + 0.2, f, c ); f.connect( g ); g.connect( duck ); g.connect( hall ); g.connect( echo ); },
+		pad( t, notes, len, v = 1 ) { const f = filter( 'lowpass', 750, 0.8 ), g = env( t, len * 0.3, len * 0.85, 0.5, 0.045 * v ); f.frequency.setValueAtTime( 500, t ); f.frequency.linearRampToValueAtTime( 1700, t + len ); for ( const m of notes ) for ( const c of [ - 11, 10 ] ) osc( 'sawtooth', hz( m ), t, t + len + 0.55, f, c ); f.connect( g ); g.connect( duck ); g.connect( hall ); },
+		pluck( t, m, v = 1 ) { const g = env( t, 0.003, 0.02, 0.26, 0.13 * v ), f = filter( 'lowpass', 3200 ); osc( 'triangle', hz( m ), t, t + 0.34, f ); osc( 'square', hz( m ), t, t + 0.34, f, 6 ).detune.value = 6; f.connect( g ); g.connect( duck ); g.connect( echo ); },
+		rise( t, len ) { const s = ctx.createBufferSource(), f = filter( 'bandpass', 500, 1.2 ), g = gain( 0 ); s.buffer = hiss; s.loop = true; f.frequency.setValueAtTime( 400, t ); f.frequency.exponentialRampToValueAtTime( 7000, t + len ); g.gain.setValueAtTime( 0.0001, t ); g.gain.exponentialRampToValueAtTime( 0.13, t + len ); g.gain.linearRampToValueAtTime( 0, t + len + 0.03 ); s.connect( f ).connect( g ).connect( dry ); s.start( t ); s.stop( t + len + 0.05 ); },
+		// Akkordeon: zwei leicht verstimmte Zungen, dazu Balg-Zittern
+		reed( t, m, len, v = 1, bright = 2600 ) { const f = filter( 'lowpass', bright, 0.9 ), g = env( t, 0.022, Math.max( 0.05, len - 0.05 ), 0.06, 0.085 * v ); for ( const [ ty, c, k ] of [ [ 'sawtooth', - 8, 0 ], [ 'sawtooth', 8, 0 ], [ 'square', 0, - 12 ] ] ) osc( ty, hz( m + k ), t, t + len + 0.1, f, c ); f.connect( g ); g.connect( dry ); g.connect( hall ); },
+		tuba( t, m, len ) { const f = filter( 'lowpass', 420, 1 ), g = env( t, 0.018, len * 0.45, 0.14, 0.42 ); osc( 'triangle', hz( m ), t, t + len + 0.2, f ); osc( 'sawtooth', hz( m ), t, t + len + 0.2, f ); f.connect( g ).connect( dry ); },
+		chord( t, notes, len ) { for ( const m of notes ) I.reed( t, m, len, 0.42, 1700 ); }, snare( t, v ) { noise( t, 0.07, 0.10 * v, 'highpass', 2200, dry ); },
+		bell( t, m ) { for ( const [ k, v ] of [ [ 1, 0.05 ], [ 4, 0.018 ] ] ) { const g = env( t, 0.002, 0, 0.9, v ); osc( 'sine', hz( m ) * k, t, t + 1, g ); g.connect( dry ); g.connect( hall ); } }
+	};
+	// ----- House: 48 Takte, Aufbau wie im Club, Tonart und Akkordfolge gewuerfelt -----
+	const PROG = [ [ [ 0, 3, 7, 10 ], [ - 4, 0, 3, 7 ], [ 3, 7, 10, 14 ], [ - 2, 2, 5, 10 ] ], [ [ 0, 3, 7, 10 ], [ 5, 8, 12, 15 ], [ - 4, 0, 3, 7 ], [ - 2, 2, 5, 8 ] ], [ [ 0, 3, 7, 14 ], [ 0, 3, 7, 10 ], [ - 4, 0, 3, 10 ], [ - 5, - 2, 2, 5 ] ] ];
+	const house = R => {
+		const bpm = 122 + Math.floor( R() * 5 ), beat = 60 / bpm, key = 45 + Math.floor( R() * 7 ), prog = PROG[ Math.floor( R() * 3 ) ], ev = [], at = ( bar, pos, f ) => ev.push( [ ( bar * 4 + pos ) * beat, f ] );
+		const groove = R() < 0.5 ? [ 0.5, 1.5, 2.5, 3.25, 3.5 ] : [ 0.5, 1.25, 1.75, 2.5, 3.5 ], stabs = R() < 0.5 ? [ 0, 0.75, 1.5, 2.5, 3.25 ] : [ 0.5, 1.5, 2.25, 3.5 ], scale = [ 0, 3, 5, 7, 10, 12, 15 ], riff = Array.from( { length: 16 }, ( _, i ) => i % 4 === 0 || R() < 0.42 ? scale[ Math.floor( R() * 7 ) ] : null );
+		for ( let b = 0; b < 48; b ++ ) {
+			const sec = Math.floor( b / 8 ), ch = prog[ b % 4 ], notes = ch.map( n => key + 12 + n ), brk = sec === 3, full = sec === 2 || sec === 4, drop = brk && b % 8 > 5, open = 700 + ( sec === 1 ? ( b % 8 ) * 140 : full ? 1300 : brk ? 500 + ( b % 8 ) * 260 : 600 );
+			for ( let i = 0; i < 4; i ++ ) { if ( ! brk ) at( b, i, t => I.kick( t ) ); if ( ! brk || drop ) at( b, i + 0.5, t => I.hat( t, true ) ); if ( ! brk && i % 2 && sec ) at( b, i, t => I.clap( t ) ); if ( full || sec === 1 ) for ( const o of [ 0.25, 0.75 ] ) at( b, i + o, t => I.hat( t, false ) ); }
+			if ( sec > 0 && ! brk ) for ( const g of groove ) at( b, g, t => I.bass( t, key - 12 + ( ch[ 0 ] < - 5 ? ch[ 0 ] + 12 : ch[ 0 ] ) + ( g === 3.5 && b % 2 ? 12 : 0 ), beat * 0.42 ) );
+			if ( sec !== 3 && ( sec || b > 3 ) ) for ( const g of stabs ) at( b, g, t => I.stab( t, notes, beat * 0.3, open, sec ? 1 : 0.6 ) ); if ( brk || sec === 5 || full ) at( b, 0, t => I.pad( t, notes, beat * 4, brk ? 1.5 : 0.7 ) );
+			if ( full || brk ) for ( let i = 0; i < 16; i ++ ) if ( riff[ i ] !== null && ! ( brk && i % 2 ) ) at( b, i / 4, t => I.pluck( t, key + 24 + riff[ ( i + ( b % 4 === 3 ? 5 : 0 ) ) % 16 ] ?? key + 24, brk ? 0.7 : 1 ) );
+			if ( b === 28 ) at( b, 0, t => I.rise( t, beat * 16 ) );
+		}
+		return { name: 'House', ev: ev.sort( ( a, b ) => a[ 0 ] - b[ 0 ] ), len: 192 * beat, echo: beat * 0.75 };
+	};
+	// ----- Huette: Melodie, zweite Stimme in Terzen, Basstuba, Nachschlag; zweiter Durchgang einen Ganzton hoeher -----
+	const ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, chordOf = c => { const r = ROOT[ c[ 0 ] ] + ( c[ 1 ] === 'b' ? - 1 : 0 ), q = c.replace( /^[A-G]b?/, '' ); return [ r, q === '7' ? [ 0, 4, 10 ] : q === 'm' ? [ 0, 3, 7 ] : [ 0, 4, 7 ] ]; }, MAJOR = [ 0, 2, 4, 5, 7, 9, 11 ];
+	const under = ( m, key ) => { let n = 0, k = m; while ( n < 2 ) { k --; if ( MAJOR.includes( ( ( k - key ) % 12 + 12 ) % 12 ) ) n ++; } return k; };
+	const folk = s => {
+		const beat = 60 / s.bpm, ev = [], n = s.bars.length, at = ( b, pos, f ) => ev.push( [ ( b * s.beats + pos ) * beat, f ] );
+		for ( let r = 0; r < 2; r ++ ) s.bars.forEach( ( bar, i ) => {
+			const b = r * n + i, up = r * 2, [ root, q ] = chordOf( s.chords[ i ] ), low = 36 + ( ( root + up + 5 ) % 12 ) - 5, alt = i % 2 && s.beats === 3 || false, tri = q.map( x => 55 + ( ( root + up + x - 55 ) % 12 + 12 ) % 12 );
+			for ( const e of bar ) if ( e.m !== null ) at( b, e.at, t => { I.reed( t, e.m + up, e.len * beat, 1 ); I.reed( t, under( e.m, s.key ) + up, e.len * beat, 0.55, 2000 ); if ( r && e.at === 0 ) I.bell( t, e.m + up + 12 ); } );
+			if ( s.beats === 3 ) { at( b, 0, t => I.tuba( t, low + ( alt ? 7 - ( low > 38 ? 12 : 0 ) : 0 ), beat ) ); for ( const k of [ 1, 2 ] ) at( b, k, t => { I.chord( t, tri, beat * 0.45 ); I.snare( t, 0.6 ); } ); }
+			else for ( const k of [ 0, 1 ] ) { at( b, k, t => I.tuba( t, low + ( k ? 7 - ( low > 38 ? 12 : 0 ) : 0 ), beat * 0.8 ) ); at( b, k + 0.5, t => { I.chord( t, tri, beat * 0.28 ); I.snare( t, 0.8 ); } ); }
+		} );
+		return { name: s.name, ev: ev.sort( ( a, b ) => a[ 0 ] - b[ 0 ] ), len: ( 2 * n * s.beats + 2 ) * beat, echo: 0.3 };
+	};
+	let on = 'aus', song = null, t0 = 0, idx = 0, turn = Math.floor( Math.random() * 4 );
+	const pick = () => { song = on === 'house' ? house( Math.random ) : folk( SONGS[ turn % SONGS.length ] ); turn ++; idx = 0; echo.delayTime.setValueAtTime( song.echo, ctx.currentTime ); };
+	return {
+		get station() { return on; }, get title() { return song?.name ?? ''; }, songs: SONGS, play: i => { turn = i; },
+		volume( v ) { out.gain.setTargetAtTime( v * v * 0.9, ctx.currentTime, 0.05 ); },
+		tune( name ) { if ( name === on ) return; on = name; song = null; const t = ctx.currentTime; station.gain.cancelScheduledValues( t ); station.gain.setTargetAtTime( 0, t, 0.04 ); t0 = t + 0.45; station.gain.setTargetAtTime( name === 'aus' ? 0 : 1, t0 - 0.06, 0.02 ); },
+		// oft aufrufen: plant alles ein, was in den naechsten Augenblicken klingt
+		tick( ahead = 0.35 ) {
+			if ( on === 'aus' ) return; const now = ctx.currentTime; if ( ! song ) { if ( t0 > now + ahead ) return; pick(); } if ( now > t0 + ( song.ev[ idx ]?.[ 0 ] ?? song.len ) + 0.6 ) t0 = now + 0.05 - ( song.ev[ idx ]?.[ 0 ] ?? song.len ); // nach einer Unterbrechung weiter statt aufholen
+			while ( t0 + ( song.ev[ idx ]?.[ 0 ] ?? song.len ) < now + ahead ) { if ( idx >= song.ev.length ) { t0 += song.len; pick(); continue; } const e = song.ev[ idx ++ ]; e[ 1 ]( t0 + e[ 0 ] ); }
 		}
 	};
 }
@@ -1620,11 +1740,11 @@ async function start() {
 	const tell = async t => { ui( 'loadText' ).textContent = t; await new Promise( r => setTimeout( r, 20 ) ); };
 	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: location.hash === '#webgl' } );
 	await renderer.init(); ui( 'stage' ).appendChild( renderer.domElement );
-	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 0.50;
+	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = THEME.exposure;
 	const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
 
 	await tell( 'Himmel wird geladen' );
-	const ENV = 0.62, h = new HDRLoader().parse( bytes( 'envData' ).buffer ), env = new THREE.DataTexture( h.data, h.width, h.height, THREE.RGBAFormat, h.type );
+	const ENV = THEME.env, h = new HDRLoader().parse( bytes( 'envData' ).buffer ), env = new THREE.DataTexture( h.data, h.width, h.height, THREE.RGBAFormat, h.type );
 	env.mapping = THREE.EquirectangularReflectionMapping; env.minFilter = env.magFilter = THREE.LinearFilter; env.flipY = true; env.needsUpdate = true; scene.environment = env; scene.environmentIntensity = ENV;
 	const bmp = await createImageBitmap( new Blob( [ bytes( 'skyData' ) ], { type: 'image/jpeg' } ), { imageOrientation: 'flipY' } ), sky = new THREE.Texture( bmp ); sky.flipY = false; sky.wrapS = THREE.RepeatWrapping; sky.minFilter = sky.magFilter = THREE.LinearFilter; sky.generateMipmaps = false; sky.needsUpdate = true;
 	const sm = new THREE.MeshBasicNodeMaterial( { side: THREE.BackSide, depthWrite: false, fog: false } );
@@ -1633,6 +1753,7 @@ async function start() {
 		const c = v.mul( 1.5 ).div( v.oneMinus() ).mul( ENV ).mul( mix( vec3( 1.35, 1.5, 2.1 ), vec3( 2.5, 1.6, 1.5 ), smoothstep( 0.42, 0.02, el ) ) ), s = max( dot( d, U.sun ), 0 );
 		return mix( c, hazeColor( d ), smoothstep( 0.13, 0.0, el ).mul( 0.6 ) ).add( vec3( 1, 0.74, 0.46 ).mul( smoothstep( 0.99965, 0.9999, s ).mul( 60 ).add( pow( s, 300 ).mul( 1.6 ) ) ) );
 	} )();
+	if ( THEME.sky ) { [ scene.environment, sm.colorNode ] = makeSky(); } // gerechneter Himmel statt Foto
 	const dome = new THREE.Mesh( new THREE.SphereGeometry( 8000, 48, 24 ), sm ); dome.renderOrder = - 10; dome.frustumCulled = false; dome.layers.enable( 3 ); scene.add( dome );
 	scene.fogNode = hazeNode();
 
@@ -1644,12 +1765,12 @@ async function start() {
 	for ( let k = 0; k < farGrid.nx * farGrid.ns; k ++ ) if ( inside( k ) ) farGrid.pos[ k * 3 + 1 ] -= 9;
 	const fm = new THREE.Mesh( gridGeometry( farGrid, 0, farGrid.ns - 1, ( i, j ) => { const k = j * farGrid.nx + i; return inside( k ) && inside( k + 1 ) && inside( k + farGrid.nx ) && inside( k + farGrid.nx + 1 ); } ), makeMountainMaterial() ); fm.receiveShadow = true; fm.frustumCulled = false; scene.add( fm );
 	await tell( 'Wald wächst' ); addTrees(); addRocks();
-	await tell( 'Piste wird gesichert' ); addNets(); addGates( gates ); addArches(); addHuts();
+	await tell( 'Piste wird gesichert' ); addNets(); addGates( THEME.noGates ? [] : gates ); addArches(); addHuts(); THEME.build?.();
 	await tell( 'Fahrer macht sich bereit' ); buildRider();
 
 	// Abendsonne mit einmal berechneter, grosser Schattenkarte
 	// Die Schattenkarte deckt 720 m Piste ab und rueckt alle 300 m mit
-	const sun = new THREE.DirectionalLight( new THREE.Color( 1.0, 0.70, 0.45 ), 10.5 ), box = new THREE.Box3(), sc = sun.shadow.camera; sun.layers.enable( 1 ); scene.add( sun, sun.target ); sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); let sunAt = - 1;
+	const sun = new THREE.DirectionalLight( new THREE.Color( ...THEME.sunColor ), THEME.sunPower ), box = new THREE.Box3(), sc = sun.shadow.camera; sun.layers.enable( 1 ); scene.add( sun, sun.target ); sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); let sunAt = - 1;
 	const placeSun = s => {
 		const w = clampN( Math.floor( ( s - 10 ) / 300 ), 0, 3 ); if ( w === sunAt ) return; sunAt = w; const a = w * 300, mid = V3( centerX( a + 330 ), profile( a + 330 ), - a - 330 ), o = new THREE.Object3D(), p = V3();
 		sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); o.quaternion.setFromRotationMatrix( new THREE.Matrix4().lookAt( sun.position, mid, sc.up ) ).invert(); box.makeEmpty();
@@ -1773,10 +1894,13 @@ async function start() {
 	// Ton: startet erst nach der ersten Beruehrung, so verlangen es die Browser
 	let volume = + ( store.get( 'ski.ton' ) ?? 70 ); if ( ! ( volume >= 0 && volume <= 100 ) ) volume = 70;
 	const showVolume = () => { ui( 'volume' ).value = volume; put( 'volText', volume ? volume + ' %' : 'Aus' ); sound?.volume( volume / 100 ); }; ui( 'volume' ).addEventListener( 'input', e => { volume = + e.target.value; store.set( 'ski.ton', volume ); showVolume(); } ); ui( 'volume' ).addEventListener( 'change', () => cue( 'tor' ) );
-	const wake = () => { try { if ( ! sound ) { const C = window.AudioContext || window.webkitAudioContext; if ( ! C ) return; sound = makeSound( new C( { latencyHint: 'interactive' } ) ); showVolume(); } if ( sound.ctx.state !== 'running' ) sound.ctx.resume().catch( () => {} ); } catch ( e ) { console.warn( 'Ton nicht verfuegbar', e ); } };
+	let radio = null; const music = { on: 'aus', vol: 50 }; { const m = loadJson( 'ski.musik' ); if ( STATIONS.some( q => q[ 0 ] === m?.on ) ) music.on = m.on; if ( m?.vol >= 0 && m.vol <= 100 ) music.vol = + m.vol; }
+	const showMusic = () => { ui( 'stations' ).innerHTML = STATIONS.map( ( [ k, n ] ) => `<button data-station="${ k }" aria-pressed="${ k === music.on }">${ n }</button>` ).join( '' ); ui( 'musVol' ).value = music.vol; put( 'musText', music.vol ? music.vol + ' %' : 'Aus' ); radio?.volume( music.vol / 100 ); radio?.tune( music.on ); };
+	const saveMusic = () => { store.set( 'ski.musik', JSON.stringify( music ) ); showMusic(); }; buttons( 'stations', 'station', k => { music.on = k; saveMusic(); } ); ui( 'musVol' ).addEventListener( 'input', e => { music.vol = + e.target.value; saveMusic(); } );
+	const wake = () => { try { if ( ! sound ) { const C = window.AudioContext || window.webkitAudioContext; if ( ! C ) return; sound = makeSound( new C( { latencyHint: 'interactive' } ) ); radio = makeRadio( sound.ctx, sound.lim ); showVolume(); showMusic(); setInterval( () => { if ( sound.ctx.state === 'running' ) radio.tick(); }, 80 ); } if ( sound.ctx.state !== 'running' ) sound.ctx.resume().catch( () => {} ); } catch ( e ) { console.warn( 'Ton nicht verfuegbar', e ); } };
 	for ( const t of [ 'pointerup', 'click', 'keydown' ] ) addEventListener( t, wake, { capture: true } );
 	const hear = () => { if ( ! sound || sound.ctx.state !== 'running' ) return; const p = state.run; sound.frame( { v: state.v, edge: p.edge, slip: p.slip, ice: pisteIce( p.x - centerX( p.s ), p.s ), deep: p.deep, fall: state.fall, air: p.air, on: ! state.paused && ! bench } ); };
-	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, einst: showVolume, tasten: () => { put( 'bindNote', '' ); showPads(); showBinds(); } };
+	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, einst: () => { showVolume(); showMusic(); }, tasten: () => { put( 'bindNote', '' ); showPads(); showBinds(); } };
 	addEventListener( 'keydown', e => {
 		if ( waiting ) { capture( e ); return; } if ( e.metaKey || e.ctrlKey && ! actionOf( keys, e.code ) ) return; const a = actionOf( keys, e.code );
 		if ( panel ) { if ( e.code === 'Escape' || a === 'pause' ) { e.preventDefault(); back(); } return; }
@@ -1811,7 +1935,7 @@ async function start() {
 	};
 
 	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get radio() { return radio; }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, cpuSum = 0, dts = [];

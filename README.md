@@ -1,6 +1,6 @@
 # Ski-Spiel
 
-3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 5, Menü, Fahrer-Editor, Tastenbelegung, Ton und Bestenliste**.
+3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 5, Menü, Fahrer-Editor, Tastenbelegung, Ton und Bestenliste**. Etappe 6 läuft: Look-Vorschläge für die drei neuen Strecken in `entwuerfe/`, dazu Musik (House, Hüttengaudi), Test: `node tools/test-musik.mjs`.
 
 - Spielen: `dist/index.html` (eine Datei, Three.js kommt vom CDN)
 - Bauen: `node tools/build.mjs` fügt `src/` und `assets/` zusammen

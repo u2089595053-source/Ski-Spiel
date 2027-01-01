@@ -80,7 +80,7 @@ function farSpruceGeometry() {
 	return b.build();
 }
 
-const isClear = ( x, s, r ) => hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
+const isClear = ( x, s, r ) => ( ! THEME.clear || THEME.clear( x - centerX( s ), s ) ) && hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
 const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 }, { s: 1566, u: 37 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
 
 const treeGroups = []; let farForest = null;
@@ -96,7 +96,7 @@ function addTrees() {
 	mat.colorNode = vec4( t.rgb.mul( mix( ao.mul( 0.95 ), vec3( 1 ), snowy.mul( 0.55 ) ) ), t.a.mul( dist.mul( 0.012 ).add( 1 ) ) );
 	mat.aoNode = ao.r;
 	const back = pow( max( dot( normalize( positionWorld.sub( cameraPosition ) ), U.sun ), 0 ), 3 );
-	mat.emissiveNode = mix( vec3( 0.05, 0.07, 0.02 ), vec3( 0.55, 0.40, 0.28 ), snowy ).mul( back ).mul( ao.r ).mul( 0.5 );
+	mat.emissiveNode = mix( vec3( 0.05, 0.07, 0.02 ), vec3( 0.55, 0.40, 0.28 ), snowy ).mul( back ).mul( ao.r ).mul( 0.5 * THEME.spark );
 	// Normale nicht spiegeln: Zweige sollen von beiden Seiten gleich beleuchtet sein
 	mat.normalNode = normalize( cameraViewMatrix.mul( vec4( normalize( normalWorld ).mul( select( frontFacing, 1, - 1 ) ), 0 ) ).xyz );
 

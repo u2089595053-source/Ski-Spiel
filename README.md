@@ -7,6 +7,7 @@
 - Steuerung: Pfeile oder A/D carven, Pfeil runter oder S Hocke, Leertaste Sprung, R Neustart, Esc Pause; auf Touch-Geräten Tasten im Bild
 - Physiktests: `THREE_DIR=<three-Paket> node tools/test-physik.mjs`
 - Bedienungstests: `node tools/test-bedienung.mjs <tastatur|touch|stile|leistung> <bildordner>`
+- Verbindungstest für Live-Rennen: `verbindungstest/` (PeerJS 1.5.5), automatischer Test: `node tools/test-verbindung.cjs <ordner mit npm-paket peer> <bildordner>`
 - Testbilder: `node tools/shot.mjs <ordner> <webgpu|webgl> <BxH> "<name:meter:drehung:neigung:zoom>"`
 - WebGL 2 erzwingen: `#webgl` an die Adresse anhängen
 

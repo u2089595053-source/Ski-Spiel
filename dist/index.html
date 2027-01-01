@@ -1287,21 +1287,26 @@ let acc = 0;
 function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc >= STEP ) { physicsStep( state.run, readInput() ); acc -= STEP; n ++; } if ( n ) { if ( state.run.s > RUN1 ) restart(); else syncState( n * STEP ); } return n * STEP; }
 
 // ---------- Kamera ----------
+// follow: groesster Schwenk (rad), soft: wie schnell er erreicht wird, spring: Traegheit, roll: Neigung in Kurven
+const CAM = { follow: 0.34, soft: 1.0, spring: 2.6, roll: 0.03 };
 function camStep( dt ) {
-	const st = state, p = st.run, port = camera.aspect < 1, D = ( port ? 4.7 : 4.5 ) * view.zoom, k = r => view.ready ? 1 - Math.exp( - dt * r ) : 1, h = Math.max( 1, Math.hypot( p.vx, p.vs ) );
-	// Blick folgt der Fahrt, etwas zur Falllinie hin; in der Luft ruhiger
-	const L = 9, gx = p.x + p.vx / h * L, gs = p.s + p.vs / h * L, aim = V3( p.vx / h * L * 0.85 + ( centerX( p.s + L ) - centerX( p.s ) ) * 0.15, groundHeight( gx, gs ) - groundHeight( p.x, p.s ), - Math.max( 3, p.vs / h * L ) ).normalize();
-	view.dir.lerp( aim, k( p.air ? 2.2 : 4.2 ) ).normalize();
+	const st = state, p = st.run, port = camera.aspect < 1, D = ( port ? 4.7 : 4.5 ) * view.zoom, k = r => view.ready ? 1 - Math.exp( - dt * r ) : 1;
+	// Ruhige Fuehrung: Blick bleibt an der Piste, schwingt begrenzt und gedaempft mit der Fahrtrichtung mit
+	const L = 16, c = Math.atan( ( centerX( p.s + L ) - centerX( p.s ) ) / L ), rel = p.crash > 0 ? 0 : wrapAngle( Math.atan2( p.vx, Math.max( p.vs, 0.1 ) ) - c ), goal = c + CAM.follow * Math.tanh( rel / CAM.soft );
+	if ( ! view.ready ) { view.ang = goal; view.angV = 0; view.slope = null; }
+	for ( let n = Math.ceil( dt / 0.01 ), h = dt / ( n || 1 ), w = CAM.spring; n > 0; n -- ) { view.angV += ( w * w * ( goal - view.ang ) - 2 * w * view.angV ) * h; view.ang += view.angV * h; }
+	const fx = Math.sin( view.ang ), fs = Math.cos( view.ang ), hang = ( terrainHeight( p.x + fx * L, p.s + fs * L, false ) - terrainHeight( p.x - fx * 4, p.s - fs * 4, false ) ) / ( L + 4 );
+	view.slope = view.slope === null ? hang : view.slope + ( hang - view.slope ) * k( p.air ? 0.8 : 2 ); view.dir.set( fx, view.slope, - fs ).normalize();
 	const d = view.dir.clone().applyAxisAngle( V3( 0, 1, 0 ), view.yaw ), side = d.clone().cross( V3( 0, 1, 0 ) ).normalize(); d.applyAxisAngle( side, - view.pitch );
-	view.drop += ( ( p.air ? 0 : clampN( p.comp, 0, 3 ) * 0.10 ) - view.drop ) * k( 12 );
-	const focus = st.pos.clone().addScaledVector( st.up.clone().lerp( V3( 0, 1, 0 ), 0.5 ), 0.75 ), free = clampN( Math.abs( view.yaw ) + Math.abs( view.pitch ) * 2, 0, 1 ); focus.y -= view.drop;
+	view.drop += ( ( p.air ? 0 : clampN( p.comp, 0, 3 ) * 0.05 ) - view.drop ) * k( 12 );
+	const focus = st.pos.clone().addScaledVector( st.up.clone().lerp( V3( 0, 1, 0 ), 0.75 ), 0.75 ), free = clampN( Math.abs( view.yaw ) + Math.abs( view.pitch ) * 2, 0, 1 ); focus.y -= view.drop;
 	const q = focus.clone().addScaledVector( d, - D ).add( V3( 0, lerp( 1.05, 0.25, free ) * view.zoom, 0 ) ), gh = groundHeight( q.x, - q.z ) + 0.55; if ( q.y < gh ) q.y = gh;
 	view.pos.copy( q ); view.look.copy( focus ).addScaledVector( d, lerp( port ? 5.5 : 5.0, 0, free ) ).add( V3( 0, lerp( port ? 1.9 : 2.2, 0.15, free ), 0 ) );
-	view.roll += ( st.lean * 0.11 * ( 1 - free ) - view.roll ) * k( 5 ); view.ready = true; applyCamera();
+	view.roll += ( st.lean * CAM.roll * ( 1 - free ) - view.roll ) * k( 2.5 ); view.ready = true; applyCamera();
 }
 function applyCamera() {
-	camera.position.copy( view.pos ); camera.up.set( 0, 1, 0 ); camera.lookAt( view.look ); camera.rotateZ( - view.roll + Math.sin( state.t * 47 ) * 0.012 * state.shake ); camera.rotateX( Math.sin( state.t * 39 ) * 0.012 * state.shake );
-	const port = camera.aspect < 1, f = ( port ? 70 : 57 ) + sstep( 14, 42, state.v ) * 13; if ( Math.abs( f - camera.fov ) > 0.01 ) { camera.fov = camera.fov + ( f - camera.fov ) * 0.12; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+	camera.position.copy( view.pos ); camera.up.set( 0, 1, 0 ); camera.lookAt( view.look ); camera.rotateZ( - view.roll + Math.sin( state.t * 47 ) * 0.006 * state.shake ); camera.rotateX( Math.sin( state.t * 39 ) * 0.006 * state.shake );
+	const port = camera.aspect < 1, f = ( port ? 70 : 57 ) + sstep( 14, 42, state.v ) * 8; if ( Math.abs( f - camera.fov ) > 0.01 ) { camera.fov = camera.fov + ( f - camera.fov ) * 0.12; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
 }
 
 // ---------- Aufbau ----------
@@ -1414,7 +1419,7 @@ async function start() {
 	};
 
 	restart(); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, physics: { newRun, physicsStep, crashRun }, restart, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, physics: { newRun, physicsStep, crashRun }, restart, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, low = 0, high = 0, warm = 4, cpuSum = 0;

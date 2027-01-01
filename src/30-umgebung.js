@@ -110,7 +110,7 @@ function addTrees() {
 		let dens = sstep( 0.36, 0.60, fbm( x * 0.021 + ( side > 0 ? 60 : 0 ), s * 0.017, 2 ) );
 		// rechts Luecken lassen, damit Abendsonne auf die Piste faellt
 		if ( side > 0 ) dens = 0.10 + 0.9 * sstep( 0.30, 0.46, vnoise( s * 0.021, 3.3 ) );
-		if ( R() > dens || ! isClear( x, s, 13 ) || a < 11 * gorge( s ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
+		if ( R() > dens || ! isClear( x, s, 13 ) || a < 11 * gorge( s ) || ( Math.abs( s - RUN1 ) < 14 && a < 9 ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
 		const min2 = a < 45 ? 3.1 : 3.9;
 		if ( wells.some( w => Math.abs( w[ 1 ] - s ) < min2 && Math.hypot( w[ 0 ] - x, w[ 1 ] - s ) < min2 ) ) continue;
 		wells.push( [ x, s ] ); if ( a < 72 ) addObstacle( x, s, 0.42 );
@@ -231,19 +231,38 @@ function addGates( list ) {
 	}
 }
 
-// ---------- Start- und Zielbogen ----------
-function addArches() {
-	const arch = ( s, half, high, bar, color, text, sub ) => {
-		const W = half * 2, [ c, g ] = canvas( 2048, Math.round( 2048 * bar / W ) ), H = c.height; g.fillStyle = color; g.fillRect( 0, 0, 2048, H ); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-		const line = ( t, x, size ) => { g.font = `900 ${ size }px "Avenir Next", "Arial Black", Arial, sans-serif`; g.fillText( t, x, H * 0.53 ); }; line( text, 1024, H * 0.74 ); for ( const x of [ 400, 1648 ] ) line( sub, x, H * 0.36 );
-		for ( let i = 0; i < 2048 / H * 4; i ++ ) for ( const r of [ 0, 1 ] ) { g.fillStyle = ( i + r ) % 2 ? '#fff' : '#111'; if ( i < 4 || i > 2048 / H * 4 - 5 ) for ( let q = 0; q < 2; q ++ ) g.fillRect( i * H / 4, ( r + q * 2 ) * H / 4, H / 4 + 1, H / 4 + 1 ); }
+// ---------- Start- und Zielbogen: breiter Balken, flache Beine laufen nach unten schraeg nach innen ----------
+const peaks = ( g, x, y, w, h ) => { g.beginPath(); [ [ 0, 1 ], [ 0.3, 0.3 ], [ 0.4, 0.5 ], [ 0.6, 0 ], [ 1, 1 ], [ 0.72, 1 ], [ 0.6, 0.62 ], [ 0.5, 0.82 ], [ 0.42, 0.72 ], [ 0.3, 1 ] ].forEach( ( [ a, b ], i ) => g[ i ? 'lineTo' : 'moveTo' ]( x + a * w, y + b * h ) ); g.closePath(); g.fill(); };
+const ARCH_STYLES = [
+	{ name: 'Weltcup-Rot', side: 0xa80f17, glow: 0.5, text: '#fff', paint( g, W, H ) { g.fillStyle = '#d8141e'; g.fillRect( 0, 0, W, H ); } },
+	{ name: 'Nachtblau', side: 0x0a1230, glow: 0.24, text: '#fff', accent: '#ff8a2a', paint( g, W, H, B ) { g.fillStyle = '#111d4a'; g.fillRect( 0, 0, W, H ); g.fillStyle = '#ff7a1a'; g.fillRect( 0, B * 0.9, W, B * 0.1 ); } },
+	{ name: 'Abendglut', side: 0x8c1434, glow: 0.45, text: '#fff', paint( g, W, H, B ) { const f = g.createLinearGradient( 0, 0, W, 0 ); f.addColorStop( 0, '#a3123f' ); f.addColorStop( 0.5, '#e2361d' ); f.addColorStop( 1, '#f58a1f' ); g.fillStyle = f; g.fillRect( 0, 0, W, H ); g.fillStyle = '#5a0d2e66'; g.beginPath(); g.moveTo( 0, B ); for ( let i = 0; i <= 60; i ++ ) g.lineTo( i / 60 * W, B * ( 0.95 - 0.62 * vnoise( i * 0.55, 4 ) * ( i % 2 ? 1 : 0.55 ) ) ); g.lineTo( W, B ); g.fill(); } },
+	{ name: 'Rot-Weiss', side: 0xa80f17, glow: 0.4, text: '#c9141d', leg: '#fff', paint( g, W, H, B ) { g.fillStyle = '#c9141d'; g.fillRect( 0, 0, W, H ); g.fillStyle = '#f6f4f1'; g.beginPath(); g.moveTo( W * 0.2, 0 ); g.lineTo( W * 0.8, 0 ); g.lineTo( W * 0.8 - B * 0.6, B ); g.lineTo( W * 0.2 + B * 0.6, B ); g.fill(); g.fillStyle = '#16245a'; for ( const d of [ - 1, 1 ] ) { const x = W / 2 + d * W * 0.3; g.beginPath(); g.moveTo( x, 0 ); g.lineTo( x + d * B * 0.25, 0 ); g.lineTo( x - d * B * 0.35, B ); g.lineTo( x - d * B * 0.6, B ); g.fill(); } } }
+];
+const arches = [];
+function addArches( style = 0 ) {
+	const st = ARCH_STYLES[ style ]; for ( const a of arches ) scene.remove( a ); arches.length = 0;
+	// W: Breite oben, H: Hoehe, B: Balkenhoehe, lean: wie weit die Beine nach innen laufen
+	const arch = ( s, W, H, B, lean, label ) => {
+		const X = W / 2, top = B * 1.25, foot = B * 0.8, px = 3072 / W, [ c, g ] = canvas( 3072, Math.round( H * px ) ), b = B * px; st.paint( g, 3072, c.height, b );
+		g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.text; const font = k => `italic 900 ${ k }px "Avenir Next", "Arial Black", Arial, sans-serif`;
+		g.font = font( b * 0.62 ); g.fillText( 'STEILKLAMM', 1536, b * 0.5 ); const half = g.measureText( 'STEILKLAMM' ).width / 2; g.fillStyle = st.accent ?? st.leg ?? st.text; g.font = font( b * 0.5 );
+		for ( const d of [ - 1, 1 ] ) { const at = 1536 + d * ( st.leg ? 1536 * 0.775 : half + ( 1536 - half ) * 0.5 ); g.fillText( label, at, b * 0.5 ); }
+		for ( const d of [ - 1, 1 ] ) { // Beine: Bergzeichen und Schriftzug laengs
+			const y0 = b * 1.15, y1 = c.height * 0.93, mid = y => 1536 + d * px * ( X - lean * y / c.height - lerp( top, foot, y / c.height ) / 2 ); g.fillStyle = st.leg ?? st.text; peaks( g, mid( y0 + b * 0.3 ) - b * 0.36, y0, b * 0.72, b * 0.5 );
+			const m = ( y0 + b * 0.75 + y1 ) / 2, L = y1 - y0 - b * 0.9; g.save(); g.translate( mid( m ), m ); g.rotate( - Math.PI / 2 + d * Math.atan( ( lean - ( top - foot ) / 2 ) / H ) ); let k = b * 0.42; g.font = font( k ); k *= Math.min( 1, L / g.measureText( 'STEILKLAMM' ).width ); g.font = font( k ); g.fillText( 'STEILKLAMM', 0, 0 ); g.restore();
+		}
 		const tex = new THREE.CanvasTexture( c ); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-		const face = new THREE.MeshStandardNodeMaterial( { roughness: 0.6 } ); face.colorNode = texture( tex ).rgb; face.emissiveNode = texture( tex ).rgb.mul( 0.16 ); const body = new THREE.MeshStandardNodeMaterial( { color, roughness: 0.6 } );
-		const cx = centerX( s ), grp = new THREE.Group(), base = Math.max( ...[ - half, 0, half ].map( u => groundHeight( cx + u, s ) ) ); grp.position.set( cx, base, - s ); grp.rotation.y = - Math.atan( ( centerX( s + 3 ) - centerX( s - 3 ) ) / 6 );
-		const put = ( geo, m, x, y ) => { const e = new THREE.Mesh( geo, m ); e.position.set( x, y, 0 ); e.castShadow = e.receiveShadow = true; grp.add( e ); };
-		put( new THREE.BoxGeometry( W, bar, 0.5 ), [ body, body, body, body, face, face ], 0, high + bar / 2 ); for ( const sd of [ - 1, 1 ] ) put( new THREE.CylinderGeometry( 0.3, 0.36, high + bar + 2, 14 ), body, sd * half, ( high + bar - 2 ) / 2 + 0.05 ); scene.add( grp );
+		const sh = new THREE.Shape(), t = B / H; // innere Ecke unter dem Balken
+		const pts = [ [ - X, H ], [ X, H ], [ X - lean, - 2 ], [ X - lean - foot, - 2 ], [ X - lean * t - lerp( top, foot, t ), H - B ], [ - X + lean * t + lerp( top, foot, t ), H - B ], [ - X + lean + foot, - 2 ], [ - X + lean, - 2 ] ]; pts.forEach( ( q, i ) => sh[ i ? 'lineTo' : 'moveTo' ]( ...q ) ); sh.closePath();
+		const D = B * 0.42, geo = new THREE.ExtrudeGeometry( sh, { depth: D, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 } ); geo.translate( 0, 0, - D / 2 );
+		const pg = positionGeometry, map = texture( tex, vec2( pg.x.mul( sign( normalGeometry.z ) ).div( W ).add( 0.5 ), pg.y.div( H ) ) ).rgb, face = new THREE.MeshStandardNodeMaterial( { roughness: 0.5 } ), body = new THREE.MeshStandardNodeMaterial( { color: st.side, roughness: 0.55 } ); face.colorNode = map; face.emissiveNode = map.mul( st.glow );
+		const cx = centerX( s ), grp = new THREE.Group(), feet = [ - X + lean, X - lean ].map( u => groundHeight( cx + u, s ) ); grp.position.set( cx, Math.max( ...feet ), - s ); grp.rotation.y = - Math.atan( ( centerX( s + 3 ) - centerX( s - 3 ) ) / 6 );
+		const put = ( q, m, x = 0, y = 0 ) => { const e = new THREE.Mesh( q, m ); e.position.set( x, y, 0 ); e.castShadow = e.receiveShadow = true; grp.add( e ); }; put( geo, [ face, body ] );
+		const block = new THREE.MeshStandardNodeMaterial( { color: 0x141b33, roughness: 0.7 } ); for ( const d of [ - 1, 1 ] ) put( new THREE.BoxGeometry( foot * 1.7, B * 0.3 + 1, D * 2.2 ), block, d * ( X - lean - foot / 2 ), groundHeight( cx + d * ( X - lean - foot / 2 ), s ) - Math.max( ...feet ) + B * 0.15 - 0.5 ); // Gewichte an den Fuessen
+		scene.add( grp ); arches.push( grp );
 	};
-	arch( RUN0 + 13, 6.5, 4, 1.2, '#b3121c', 'STEILKLAMM', '' ); arch( RUN1, halfWidth( RUN1 ) + 0.6, 6, 2.2, '#b3121c', 'ZIEL', 'STEILKLAMM' );
+	arch( RUN0 + 13, 15, 5.4, 1.25, 1.7, 'START' ); arch( RUN1, 37, 10, 2.5, 3.4, 'ZIEL' );
 }
 
 // ---------- Holzhuetten am Pistenrand ----------

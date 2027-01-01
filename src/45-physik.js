@@ -4,7 +4,7 @@ const PHYS = {
 	edgeRate: 7.5, edgeRateTuck: 3.2, edgeTuck: 0.42, // wie schnell und wie weit aufgekantet wird
 	turnSlow: 1.55, turnFast: 0.84, // Drehrate (rad/s) langsam / schnell
 	grip: 27, gripIce: 15, // groesste Querbeschleunigung
-	glide: 0.030, glideIce: 0.016, glideDeep: 0.16, drag: 0.0041, dragTuck: 0.0019, edgeDrag: 0.9, scrub: 10,
+	glide: 0.030, glideIce: 0.016, glideDeep: 0.16, drag: 0.0041, dragTuck: 0.0019, edgeDrag: 0.9, longCarve: 2.6, scrub: 10,
 	jump: 3.3, jumpLip: 5.0, crashImpact: 11.5, crashAngle: 1.0, maxYaw: 1.25
 };
 const pisteIce = ( u, s ) => sstep( 0.60, 0.74, vnoise( u * 0.19 + 2.2, s * 0.054 + 7 ) ) * sstep( 17, 13, Math.abs( u ) );
@@ -26,7 +26,7 @@ function physicsStep( p, inp, dt = STEP ) {
 	if ( p.crash > 0 ) { // Sturz: rutscht aus, danach geht es an Ort und Stelle weiter
 		p.crash -= dt; const k = Math.exp( - dt * ( p.air ? 0.3 : 2.4 ) ); p.vx *= k; p.vs *= k;
 		p.vy -= G * dt; p.x += p.vx * dt; p.s += p.vs * dt; p.y += p.vy * dt; const g = groundHeight( p.x, p.s ); p.air = p.y > g + 0.05; if ( p.y <= g ) { p.y = g; p.vy = Math.max( p.vy, 0 ) * 0; }
-		if ( p.crash <= 0 ) { const c = centerX( p.s ), lim = hw - 3; p.x = clampN( p.x, c - lim, c + lim ); p.y = groundHeight( p.x, p.s ); p.vx = 0; p.vs = 6; p.vy = 0; p.yaw = Math.atan( ( centerX( p.s + 2 ) - c ) / 2 ); p.edge = p.tuck = p.slip = p.lean = p.charge = 0; p.air = false; p.crash = 0; p.safe = 1.2; p.events.push( 'up' ); }
+		if ( p.crash <= 0 ) { const c = centerX( p.s ), lim = hw - 3; p.x = clampN( p.x, c - lim, c + lim ); p.y = groundHeight( p.x, p.s ); p.vx = 0; p.vs = 6; p.vy = 0; p.yaw = Math.atan( ( centerX( p.s + 2 ) - c ) / 2 ); p.edge = p.tuck = p.slip = p.lean = p.charge = p.hold = 0; p.air = false; p.crash = 0; p.safe = 1.2; p.events.push( 'up' ); }
 		return;
 	}
 
@@ -68,9 +68,12 @@ function physicsStep( p, inp, dt = STEP ) {
 	const drift = sstep( 0.10, 0.60, Math.abs( slip ) ), mu = lerp( lerp( PHYS.glide, PHYS.glideIce, ice ), PHYS.glideDeep, deep );
 	let acc = - G * along.y - mu * G * n.y - lerp( PHYS.drag, PHYS.dragTuck, p.tuck ) * v * v - PHYS.edgeDrag * p.edge * p.edge - PHYS.scrub * drift;
 	if ( v < 7 ) acc += 4 * ( 1 - v / 7 ); // anschieben
+	// Lange, saubere Schwuenge werden allmaehlich etwas schneller, solange sich die Fahrt noch dreht
+	const clean = Math.abs( p.edge ) > 0.45 && Math.abs( slip ) < 0.13 && v > 9; p.hold = clean ? p.hold + dt : Math.max( 0, p.hold - dt * 4 );
+	acc += PHYS.longCarve * sstep( 0.4, 1.3, p.hold ) * Math.min( 1, guard * 4 );
 	v = Math.max( 1.5, v + acc * dt );
 	// Sauberer Schwung laedt auf, beim Umkanten gibt es Schub
-	const clean = Math.abs( p.edge ) > 0.45 && Math.abs( slip ) < 0.13 && v > 9; if ( clean ) p.charge = Math.min( 1, p.charge + dt * 0.9 ); else if ( drift > 0.4 ) p.charge = Math.max( 0, p.charge - dt * 2 );
+	if ( clean ) p.charge = Math.min( 1, p.charge + dt * 0.9 ); else if ( drift > 0.4 ) p.charge = Math.max( 0, p.charge - dt * 2 );
 	if ( p.charge > 0.25 && Math.abs( p.edge ) < 0.22 ) { v += 1.3 * p.charge; p.events.push( 'boost' ); p.charge = 0; }
 	p.lean += ( clampN( Math.atan( lat / G ) * 0.86 + p.edge * 0.10, - 0.98, 0.98 ) - p.lean ) * ( 1 - Math.exp( - dt * 10 ) );
 	p.comp *= Math.exp( - dt * 5 ); p.airT = 0;
@@ -105,6 +108,8 @@ const carveEnv = s => 1 - sstep( 240, 272, s ) * ( 1 - sstep( 420, 452, s ) );
 const lateral = s => AMP * carveEnv( s ) * sstep( RUN0, RUN0 + 30, s ) * Math.sin( ( s - RUN0 ) * TAU / WAVE );
 const pathX = s => centerX( s ) + lateral( s );
 const gates = []; for ( let k = 0; k < 14; k ++ ) { const s = RUN0 + WAVE * ( 0.25 + k * 0.5 ), e = carveEnv( s ); if ( e > 0.95 && s < 620 && ! ( s > 225 && s < 480 ) ) { const sd = k % 2 ? - 1 : 1; gates.push( { s, u: sd * ( AMP - 1.75 ), side: sd } ); } }
+const BOT = { near: 7.4, look: 0.58, wide: 1.60, edge: 0.07, slip: 0.08, gain: 5.3 };
 function botInput( p ) {
-	const L = 7 + speedOf( p ) * 0.42, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * 1.32 - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) ); return { steer: clampN( e * 5.5, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3, jump: false };
+	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
+ return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3, jump: false };
 }

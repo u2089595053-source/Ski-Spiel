@@ -1,5 +1,5 @@
 const ui = id => document.getElementById( id );
-const state = { run: null, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, land: 0 };
+const state = { run: null, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0, arms: 1 };
 const view = { yaw: 0, pitch: 0, zoom: 1, pos: V3(), look: V3(), dir: V3( 0, - 0.4, - 1 ).normalize(), roll: 0, drop: 0, ready: false };
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.12, 9000 );
 
@@ -18,6 +18,7 @@ function syncState( dt ) {
 	const st = state, p = st.run, k = r => 1 - Math.exp( - dt * r ); st.t += dt; U.time.value = st.t;
 	st.s = p.s; st.v = speedOf( p ); st.pos.set( p.x, p.y, - p.s ); st.vel.set( p.vx, p.vy, - p.vs );
 	st.lean += ( p.lean - st.lean ) * k( 26 ); st.tuck = p.tuck * ( p.crash > 0 ? 0 : 1 ); st.comp = p.comp + vnoise( st.t * 3.1, 1 ) * 0.9 - 0.45; st.air += ( ( p.air && p.airT > 0.05 ? 1 : 0 ) - st.air ) * k( 9 ); st.fall += ( ( p.crash > 0 ? 1 : 0 ) - st.fall ) * k( p.crash > 0 ? 14 : 6 );
+	if ( p.air ) st.airT = p.airT; else st.airT += dt; // Bewegung laeuft beim Landen weich aus
 	const e = 0.4, n = groundNormal( p.x + Math.sin( p.yaw ) * 0.4, p.s + Math.cos( p.yaw ) * 0.4, 1.1 );
 	if ( p.air && p.crash <= 0 ) { const h = Math.hypot( p.vx, p.vs ) || 1, sl = clampN( p.vy / h + 0.12, - 1, 0.5 ), q = V3( - sl * p.vx / h, 1, sl * p.vs / h ).normalize(); st.up.lerp( q, k( 3 ) ).normalize(); } else st.up.lerp( n, k( 18 ) ).normalize();
 	const yaw = p.yaw + st.lean * 0.05; st.fwd.set( Math.sin( yaw ), 0, - Math.cos( yaw ) ); st.fwd.addScaledVector( st.up, - st.fwd.dot( st.up ) ).normalize(); const right = st.fwd.clone().cross( st.up ).normalize();
@@ -27,7 +28,7 @@ function syncState( dt ) {
 		rider.quaternion.multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 1, 0 ), spin ) ).multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 0, 1 ), - roll ) );
 		rider.position.addScaledVector( st.up, 0.26 * st.fall ).sub( V3( 0, 0.62 * st.fall, 0 ).applyQuaternion( rider.quaternion ) ).addScaledVector( st.up, 0.06 * st.fall );
 	}
-	const P = solvePose( { lean: st.lean * ( 1 - st.fall ), tuck: st.tuck, comp: st.comp, t: st.t, air: st.air, fall: st.fall } ); P.tuck = st.tuck; P.leanV = st.lean * ( 1 - st.fall ); applyPose( P ); rider.updateMatrixWorld( true );
+	const P = solvePose( { lean: st.lean * ( 1 - st.fall ), tuck: st.tuck, comp: st.comp, t: st.t, air: st.air, fall: st.fall, airT: st.airT, arms: st.arms } ); P.tuck = st.tuck; P.leanV = st.lean * ( 1 - st.fall ); applyPose( P ); rider.updateMatrixWorld( true );
 
 	// Spuren
 	const al = Math.abs( st.lean ), sl = Math.abs( p.slip ), foot = [ P.footL, P.footR ].map( f => f.clone().add( V3( 0, 0, 0.25 ) ).applyMatrix4( rider.matrixWorld ) ), outer = st.lean > 0 ? 0 : 1, down = ! p.air;
@@ -143,6 +144,7 @@ async function start() {
 	const resetView = () => { view.yaw = view.pitch = 0; view.zoom = 1; };
 	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); };
 	let fit = 0; ui( 'outfit' ).onclick = () => { fit = ( fit + 1 ) % OUTFITS.length; setOutfit( fit ); ui( 'outfit' ).textContent = 'Outfit: ' + OUTFITS[ fit ].name; };
+	ui( 'arms' ).onclick = () => { state.arms = ( state.arms + 1 ) % ARMS.length; ui( 'arms' ).textContent = 'Arme im Sprung: ' + ARMS[ state.arms ][ 0 ]; };
 	addEventListener( 'keydown', e => { const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
 	addEventListener( 'keyup', e => release( e.code ) ); addEventListener( 'blur', () => { for ( const k in held ) held[ k ].clear(); } );
 	// Touch: ein Finger darf von links nach rechts rutschen, mehrere Finger gleichzeitig

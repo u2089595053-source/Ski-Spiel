@@ -14,59 +14,26 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Auswahl oben */
 #top { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); display: grid; gap: 8px; justify-items: center; z-index: 5; text-align: center; }
 .seg { display: flex; background: #101a38e0; border-radius: 12px; padding: 4px; max-width: 100%; }
-.seg button { font: 600 15px/1 inherit; font-family: inherit; color: #ffffffc4; background: none; border: 0; border-radius: 9px; min-height: 44px; padding: 0 clamp(9px, 2.2vw, 20px); cursor: pointer; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.seg button { font: 600 15px/1 inherit; font-family: inherit; color: #ffffffc4; background: none; border: 0; border-radius: 9px; min-height: 44px; padding: 0 clamp(6px, 2vw, 20px); cursor: pointer; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .seg button[aria-pressed=true] { background: #fff; color: #101a38; }
 .seg button:focus-visible { outline: 2px solid #ffb27a; outline-offset: -2px; }
 #lay button { font-size: 13px; min-height: 38px; }
 #say { font-size: 15px; line-height: 1.4; max-width: 34em; text-shadow: 0 1px 8px #0b1330, 0 0 2px #0b1330; text-wrap: balance; padding: 0 10px; }
+@media (max-width: 480px) { .seg button { font-size: 12.5px; } }
 @media (max-height: 480px) { #say { display: none; } #top { gap: 5px; } .seg button { min-height: 36px; font-size: 13px; } #lay button { min-height: 32px; } }
 
-/* Tasten gemeinsam */
+/* Tasten: je Seite eine Zeichnung, Ursprung in der Bildschirmecke */
 #pad { position: fixed; inset: 0; pointer-events: none; }
-.side { position: absolute; bottom: 0; }
-.side.l { left: 0; } .side.r { right: 0; }
-.key { position: absolute; display: grid; place-items: center; border: 0; padding: 0; background: none; color: #fff; pointer-events: auto; }
-.key svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.key, .key * { transition: background-color .1s, color .1s, fill .1s, stroke .1s, opacity .1s, transform .12s, box-shadow .12s; }
-
-/* 1 Eisglas */
-.s1 .key { border-radius: 50%; background: radial-gradient(circle at 34% 22%, #ffffff5c, #ffffff1f 46%, #ffffff14 70%, #ffffff33); box-shadow: inset 0 0 0 1.25px #ffffff8c, inset 0 -10px 22px #20356a33, 0 6px 22px #0d17333d; }
-.s1 .key svg { stroke-width: 2; filter: drop-shadow(0 1px 3px #14224b8c); }
-.s1 .key.on { background: #ffffffeb; color: #16244e; transform: scale(.95); box-shadow: 0 0 0 7px #ffffff38; } .s1 .key.on svg { filter: none; }
-.s1 .main { width: calc(132 * var(--u)); height: calc(132 * var(--u)); bottom: calc(30 * var(--u)); } .s1 .main svg { width: 42%; }
-.s1 .act { width: calc(92 * var(--u)); height: calc(92 * var(--u)); } .s1 .act svg { width: 44%; }
-.s1 .l .main { left: calc(28 * var(--u)); } .s1 .r .main { right: calc(28 * var(--u)); }
-.s1 .act { bottom: calc(160 * var(--u)); } .s1 .l .act { left: calc(132 * var(--u)); } .s1 .r .act { right: calc(132 * var(--u)); }
-
-/* 2 Schwung: Boegen um die Bildschirmecke */
-.s2 .key { pointer-events: none; inset: auto; bottom: 0; width: calc(270 * var(--u)); height: calc(270 * var(--u)); }
-.s2 .l .key { left: 0; } .s2 .r .key { right: 0; }
-.s2 .shape { position: absolute; inset: 0; width: 100%; height: 100%; }
-.s2 .r .shape { transform: scaleX(-1); }
-.s2 .shape path { pointer-events: auto; stroke: none; fill: #0f1a3c; fill-opacity: .46; }
-.s2 .shape .rim { fill: none; stroke: #fff; stroke-opacity: .62; stroke-width: 1.5; pointer-events: none; }
-.s2 .ico { position: absolute; stroke-width: 2; }
-.s2 .main .ico { width: 21%; bottom: 16%; } .s2 .l .main .ico { left: 15%; } .s2 .r .main .ico { right: 15%; }
-.s2 .act .ico { width: 15%; bottom: 46%; } .s2 .l .act .ico { left: 46%; } .s2 .r .act .ico { right: 46%; }
-.s2 .key.on .shape path:not(.rim) { fill: #ff8a3c; fill-opacity: .94; } .s2 .key.on .rim { stroke-opacity: 1; } .s2 .key.on { color: #2a1204; }
-
-/* 3 Linie: nur Zeichen */
-.s3 .key { width: calc(150 * var(--u)); height: calc(150 * var(--u)); border-radius: 50%; }
-.s3 .key svg { stroke-width: 1.35; filter: drop-shadow(0 0 1px #0f1a3ccc) drop-shadow(0 2px 7px #0f1a3c99); }
-.s3 .main svg { width: 62%; } .s3 .act svg { width: 40%; }
-.s3 .key.on { background: radial-gradient(circle, #ffffff9e, #ffffff00 68%); } .s3 .key.on svg { transform: scale(1.1); }
-.s3 .main { bottom: calc(22 * var(--u)); } .s3 .l .main { left: calc(12 * var(--u)); } .s3 .r .main { right: calc(12 * var(--u)); }
-.s3 .act { bottom: calc(146 * var(--u)); } .s3 .l .act { left: calc(102 * var(--u)); } .s3 .r .act { right: calc(102 * var(--u)); }
-
-/* 4 Griff: matte Kapsel mit Messingkante */
-.s4 .side::before { content: ""; position: absolute; width: calc(124 * var(--u)); height: calc(268 * var(--u)); bottom: calc(26 * var(--u)); border-radius: calc(62 * var(--u)); background: linear-gradient(#131c38f0, #0b1126f5); box-shadow: inset 0 0 0 1.5px #d9b27c, inset 0 0 0 5px #0b1126, inset 0 0 0 5.75px #d9b27c4d, 0 10px 30px #0a102680; }
-.s4 .l::before { left: calc(24 * var(--u)); } .s4 .r::before { right: calc(24 * var(--u)); }
-.s4 .key { width: calc(108 * var(--u)); color: #f0d6ae; } .s4 .key svg { stroke-width: 1.9; }
-.s4 .main { height: calc(142 * var(--u)); bottom: calc(34 * var(--u)); border-radius: calc(14 * var(--u)) calc(14 * var(--u)) calc(54 * var(--u)) calc(54 * var(--u)); } .s4 .main svg { width: 50%; }
-.s4 .act { height: calc(106 * var(--u)); bottom: calc(180 * var(--u)); border-radius: calc(54 * var(--u)) calc(54 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u)); } .s4 .act svg { width: 40%; }
-.s4 .l .key { left: calc(32 * var(--u)); } .s4 .r .key { right: calc(32 * var(--u)); }
-.s4 .act::after { content: ""; position: absolute; bottom: calc(-2.5 * var(--u)); left: 24%; right: 24%; height: 1px; background: #d9b27c80; }
-.s4 .key.on { background: linear-gradient(#f3d9b0, #d9a968); color: #1a1204; }
+#pad svg { position: absolute; bottom: 0; width: calc(330 * var(--u)); height: calc(330 * var(--u)); overflow: visible; }
+#pad .l { left: 0; } #pad .r { right: 0; }
+.key .body { fill: url(#glas); stroke: none; pointer-events: auto; transition: fill-opacity .12s; }
+.key .hit { fill: transparent; pointer-events: auto; }
+.key .press { fill: var(--on); opacity: 0; pointer-events: none; transition: opacity .1s; }
+.key .rim { fill: none; stroke: #fff; stroke-opacity: .72; stroke-width: 1.4; pointer-events: none; }
+.key .ico { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 1px 2px #14224b99); transition: stroke .1s; }
+.key.on .press { opacity: .95; } .key.on .ico { stroke: var(--ink); filter: none; } .key.on .rim { stroke-opacity: 1; }
+.track { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 1.6; pointer-events: none; filter: drop-shadow(0 1px 2px #14224b66); }
+body { --on: #fff; --ink: #16244e; } body.warm { --on: #ff8a3c; --ink: #2a1204; }
 </style>
 </head>
 <body>
@@ -74,7 +41,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 <div id="pad"></div>
 <div id="top">
 	<div class="seg" id="sty" role="group" aria-label="Entwurf"></div>
-	<div class="seg" id="lay" role="group" aria-label="Anordnung"></div>
+	<div class="seg" id="lay" role="group" aria-label="Farbe beim Drücken"></div>
 	<p id="say"></p>
 </div>
 <script>
@@ -86,26 +53,39 @@ const ICON = {
 };
 const NAME = { left: 'Links', right: 'Rechts', tuck: 'Hocke', jump: 'Sprung' };
 const STYLES = [
-	[ 'Eisglas', 'Helle Glasknöpfe mit feinem Rand. Beim Drücken werden sie schneeweiß.' ],
-	[ 'Schwung', 'Zwei Bögen um jede Bildschirmecke, wie eine Carving-Spur. Der Daumen dreht sich um die Ecke, Drücken leuchtet orange.' ],
-	[ 'Linie', 'Nur feine weiße Zeichen, kein Knopf. Man sieht am meisten von der Piste.' ],
-	[ 'Griff', 'Mattes Nachtblau mit Messingkante, pro Hand ein Griff mit zwei Hälften.' ]
+	[ 'Glasbogen', 'Die Bögen von „Schwung“, aber aus dem Glas von „Eisglas“.' ],
+	[ 'Schwebend', 'Dieselben Bögen mit runden Ecken, leicht vom Rand gelöst.' ],
+	[ 'Knopf + Bogen', 'Runder Glasknopf zum Lenken, darum ein kurzer Bogen für Hocke und Sprung.' ],
+	[ 'Skispur', 'Runde Glasknöpfe auf einer feinen Doppelspur, die um die Ecke carvt.' ]
 ];
-const LAYS = [ [ 'Ein Pfeil pro Daumen', [ 'left', 'tuck', 'right', 'jump' ] ], [ 'Beide Pfeile links', [ 'left', 'right', 'tuck', 'jump' ] ] ];
-// Ecke unten links ist der Mittelpunkt
-const ring = ( a, b ) => `M${ a } 270 L${ b } 270 A${ b } ${ b } 0 0 0 0 ${ 270 - b } L0 ${ 270 - a }` + ( a ? ` A${ a } ${ a } 0 0 1 ${ a } 270Z` : 'Z' );
-const arc = r => `M0 ${ 270 - r } A${ r } ${ r } 0 0 1 ${ r } 270`;
-const $ = id => document.getElementById( id ), pad = $( 'pad' ); let style = 0, lay = 0; const held = new Map();
-function key( act, cls ) {
-	const ico = `<svg class="ico" viewBox="0 0 24 24">${ ICON[ act ] }</svg>`, main = cls === 'main';
-	const shape = style === 1 ? `<svg class="shape" viewBox="0 0 270 270"><path d="${ main ? ring( 0, 152 ) : ring( 162, 246 ) }"/><path class="rim" d="${ arc( main ? 151 : 245 ) }"/></svg>` : '';
-	return `<div class="key ${ cls }" role="button" aria-label="${ NAME[ act ] }" data-act="${ act }">${ shape }${ ico }</div>`;
+const COLORS = [ 'Drücken: Schneeweiß', 'Drücken: Orange' ], ACTS = [ [ 'left', 'tuck' ], [ 'right', 'jump' ] ], B = 330;
+// Ringstueck mit runden Ecken: Mitte (cx, cy) ab Ecke, Radien r0..r1, Winkel a0..a1 in Grad, Eckenradius c
+function band( cx, cy, r0, r1, a0, a1, c ) {
+	const q = Math.PI / 180, pt = ( r, a ) => `${ ( cx + r * Math.cos( a ) ).toFixed( 2 ) } ${ ( B - cy - r * Math.sin( a ) ).toFixed( 2 ) }`; a0 *= q; a1 *= q; const o = c / r1, i = r0 ? c / r0 : 0;
+	let d = `M${ pt( r1 - c, a0 ) }Q${ pt( r1, a0 ) } ${ pt( r1, a0 + o ) }A${ r1 } ${ r1 } 0 0 0 ${ pt( r1, a1 - o ) }Q${ pt( r1, a1 ) } ${ pt( r1 - c, a1 ) }`;
+	d += r0 ? `L${ pt( r0 + c, a1 ) }Q${ pt( r0, a1 ) } ${ pt( r0, a1 - i ) }A${ r0 } ${ r0 } 0 0 1 ${ pt( r0, a0 + i ) }Q${ pt( r0, a0 ) } ${ pt( r0 + c, a0 ) }Z` : `L${ pt( c, a1 ) }Q${ pt( 0, a0 ) } ${ pt( c, a0 ) }Z`;
+	return d;
+}
+const disc = ( x, y, r ) => `M${ x - r } ${ B - y }a${ r } ${ r } 0 1 0 ${ 2 * r } 0a${ r } ${ r } 0 1 0 ${ - 2 * r } 0Z`, on = ( cx, cy, r, a ) => [ cx + r * Math.cos( a * Math.PI / 180 ), cy + r * Math.sin( a * Math.PI / 180 ) ];
+// Form: [Pfad, Symbolmitte, Symbolgroesse] fuer Lenken und Aktion, dazu Zierlinien
+const FORMS = [
+	() => [ [ band( - 3, - 3, 0, 158, 0, 90, 1 ), [ 64, 64 ], 60 ], [ band( - 3, - 3, 167, 252, 0, 90, 1 ), on( - 3, - 3, 209, 45 ), 42 ] ],
+	() => [ [ band( 20, 20, 0, 142, 0, 90, 20 ), [ 76, 76 ], 56 ], [ band( 20, 20, 153, 231, 0, 90, 20 ), on( 20, 20, 192, 45 ), 42 ] ],
+	() => [ [ disc( 94, 94, 68 ), [ 94, 94 ], 58 ], [ band( 94, 94, 79, 150, - 4, 94, 24 ), on( 94, 94, 114.5, 45 ), 42 ] ],
+	() => [ [ disc( 88, 88, 66 ), [ 88, 88 ], 58 ], [ disc( ...on( 0, 0, 262, 45 ), 46 ), on( 0, 0, 262, 45 ), 42 ], [ 255, 269 ] ]
+];
+const $ = id => document.getElementById( id ), pad = $( 'pad' ); let style = 0, warm = 0; const held = new Map();
+function side( i ) {
+	const F = FORMS[ style ](), m = i ? ` transform="translate(${ B } 0) scale(-1 1)"` : '';
+	const key = ( [ d, [ x, y ], z ], act ) => `<g class="key" role="button" aria-label="${ NAME[ act ] }" data-act="${ act }"><g${ m }><path class="body" d="${ d }"/><path class="press" d="${ d }"/><path class="rim" d="${ d }"/></g><g class="ico" stroke-width="2" transform="translate(${ ( i ? B - x : x ) - z / 2 } ${ B - y - z / 2 }) scale(${ z / 24 })">${ ICON[ act ] }</g></g>`;
+	// Die Spur macht Platz fuer den Knopf
+	const tr = ( F[ 2 ] || [] ).map( r => { const g = Math.acos( 1 - 50 * 50 / ( 2 * r * r ) ) * 180 / Math.PI, a = ( p, q ) => { const u = on( 0, 0, r, p ), v = on( 0, 0, r, q ); return `M${ u[ 0 ] } ${ B - u[ 1 ] }A${ r } ${ r } 0 0 0 ${ v[ 0 ] } ${ B - v[ 1 ] }`; }; return `<path class="track" d="${ a( 0, 45 - g ) }${ a( 45 + g, 90 ) }"/>`; } ).join( '' );
+	return `<svg class="${ i ? 'r' : 'l' }" viewBox="0 0 ${ B } ${ B }"><defs><linearGradient id="glas" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#e6efff" stop-opacity=".50"/><stop offset=".42" stop-color="#7f95cc" stop-opacity=".34"/><stop offset="1" stop-color="#2b3f78" stop-opacity=".46"/></linearGradient></defs><g${ m }>${ tr }</g>${ key( F[ 0 ], ACTS[ i ][ 0 ] ) }${ key( F[ 1 ], ACTS[ i ][ 1 ] ) }</svg>`;
 }
 function draw() {
-	const a = LAYS[ lay ][ 1 ]; pad.className = 's' + ( style + 1 ); held.clear();
-	pad.innerHTML = `<div class="side l">${ key( a[ 0 ], 'main' ) }${ key( a[ 1 ], 'act' ) }</div><div class="side r">${ key( a[ 2 ], 'main' ) }${ key( a[ 3 ], 'act' ) }</div>`;
+	held.clear(); document.body.classList.toggle( 'warm', !! warm ); pad.innerHTML = side( 0 ) + side( 1 );
 	$( 'sty' ).innerHTML = STYLES.map( ( s, i ) => `<button data-s="${ i }" aria-pressed="${ i === style }">${ i + 1 } ${ s[ 0 ] }</button>` ).join( '' );
-	$( 'lay' ).innerHTML = LAYS.map( ( s, i ) => `<button data-l="${ i }" aria-pressed="${ i === lay }">${ 'AB'[ i ] } ${ s[ 0 ] }</button>` ).join( '' );
+	$( 'lay' ).innerHTML = COLORS.map( ( s, i ) => `<button data-l="${ i }" aria-pressed="${ i === warm }">${ s }</button>` ).join( '' );
 	$( 'say' ).textContent = STYLES[ style ][ 1 ]; show();
 }
 function show() {
@@ -113,7 +93,7 @@ function show() {
 	const st = ( on.has( 'right' ) ? 1 : 0 ) - ( on.has( 'left' ) ? 1 : 0 );
 	$( 'bg' ).style.transform = `translate(${ - st * 2.2 }%, ${ on.has( 'jump' ) ? 2.6 : 0 }%) rotate(${ - st * 2.4 }deg) scale(${ on.has( 'tuck' ) ? 1.06 : 1 })`;
 }
-$( 'top' ).addEventListener( 'click', e => { const b = e.target.closest( 'button' ); if ( ! b ) return; if ( b.dataset.s ) style = + b.dataset.s; else lay = + b.dataset.l; draw(); } );
+$( 'top' ).addEventListener( 'click', e => { const b = e.target.closest( 'button' ); if ( ! b ) return; if ( b.dataset.s ) style = + b.dataset.s; else warm = + b.dataset.l; draw(); } );
 const hit = e => document.elementFromPoint( e.clientX, e.clientY )?.closest( '.key' )?.dataset.act;
 addEventListener( 'pointerdown', e => { const a = hit( e ); if ( ! a ) return; e.preventDefault(); e.target.releasePointerCapture?.( e.pointerId ); held.set( e.pointerId, a ); show(); } );
 addEventListener( 'pointermove', e => { if ( ! held.has( e.pointerId ) ) return; const a = hit( e ); if ( a && a !== held.get( e.pointerId ) ) { held.set( e.pointerId, a ); show(); } } );

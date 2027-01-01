@@ -2,7 +2,7 @@
 import { readFileSync as r, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url';
 const src = f => r( new URL( '../src/' + f, import.meta.url ), 'utf8' ), a = src( '00-basis.js' ), three = pathToFileURL( ( process.env.THREE_DIR ?? 'node_modules/three' ) + '/build/three.core.js' ).href;
 const f = mkdtempSync( tmpdir() + '/phys-' ) + '/p.mjs';
-writeFileSync( f, `import * as THREE from '${ three }';\n` + a.slice( a.indexOf( 'const SUN =' ), a.indexOf( '// ---------- Kachelbare Rauschtextur' ) ).replace( /const MOBILE.*/, '' ) + src( '10-gelaende.js' ) + src( '45-physik.js' ) + '\nexport { newRun, physicsStep, botInput, speedOf, gates, groundHeight, centerX, halfWidth, addObstacle, STEP, KICKERS, PHYS, wrapAngle };' );
+writeFileSync( f, `import * as THREE from '${ three }';\n` + a.slice( a.indexOf( 'const SUN =' ), a.indexOf( '// ---------- Kachelbare Rauschtextur' ) ).replace( /const MOBILE.*/, '' ) + src( '10-gelaende.js' ) + src( '45-physik.js' ) + '\nexport { newRun, physicsStep, botInput, BOT, speedOf, gates, groundHeight, centerX, halfWidth, addObstacle, STEP, KICKERS, PHYS, wrapAngle };' );
 const P = await import( pathToFileURL( f ).href ); let bad = 0;
 const ok = ( name, c, info = '' ) => { if ( ! c ) bad ++; console.log( c ? 'ok    ' : 'FEHLER', name, info ); };
 const run = ( p, fn, T, each ) => { for ( let i = 0; i < T / P.STEP; i ++ ) { P.physicsStep( p, { steer: 0, tuck: false, jump: false, ...fn( p, i * P.STEP ) } ); if ( each ) each( p ); } return p; };
@@ -17,6 +17,9 @@ const kmh = p => P.speedOf( p ) * 3.6, log = [];
 { const t = [ false, true ].map( tuck => kmh( run( P.newRun( 120, 15 ), () => ( { tuck } ), 4 ) ) ); ok( 'Hocke ist schneller', t[ 1 ] > t[ 0 ] + 4, t.map( v => v.toFixed( 0 ) ).join( ' -> ' ) ); }
 { const t = [ false, true ].map( tuck => { const p = P.newRun( 120, 20 ); run( p, () => ( { tuck, steer: 1 } ), 0.8 ); return p.yaw; } ); ok( 'Hocke lenkt traeger', t[ 1 ] < t[ 0 ] * 0.6, t.map( v => v.toFixed( 2 ) ).join( ' -> ' ) ); }
 { const a = P.newRun( 110, 22 ), b = P.newRun( 110, 22 ); run( a, () => ( {} ), 1.6 ); run( b, ( p, t ) => ( { steer: 1 } ), 1.6 ); ok( 'scharfe Kurve bremst gegenueber geradeaus', kmh( b ) < kmh( a ) - 3, `${ kmh( a ).toFixed( 0 ) } vs ${ kmh( b ).toFixed( 0 ) }` ); ok( '... aber nur leicht', kmh( b ) > kmh( a ) * 0.6 ); ok( 'rechts lenken faehrt nach rechts', b.x - P.centerX( b.s ) > 3, ( b.x - P.centerX( b.s ) ).toFixed( 1 ) + ' m' ); }
+{ // Gleiche Fahrt mit und ohne Zuschlag: Schwuenge von 0,7 s und 2,2 s
+	const go = ( len, a ) => { const k = P.PHYS.longCarve; P.PHYS.longCarve = a; const p = run( P.newRun( 110, 22 ), ( q, t ) => ( { steer: Math.floor( t / len + 0.5 ) % 2 ? - 1 : 1 } ), len * 2.5 ); P.PHYS.longCarve = k; return kmh( p ); }, k = P.PHYS.longCarve, d = [ 0.7, 2.2 ].map( l => go( l, k ) - go( l, 0 ) );
+	ok( 'langer Schwung wird leicht schneller, kurzer kaum', d[ 1 ] > 2 && d[ 1 ] < 12 && d[ 0 ] < 1.5, d.map( v => '+' + v.toFixed( 1 ) ).join( ' / ' ) + ' km/h' ); }
 { const p = run( P.newRun( 120, 15 ), () => ( { steer: 1 } ), 3 ); ok( 'kein Drehen gegen den Berg', Math.abs( p.yaw ) < 1.6, p.yaw.toFixed( 2 ) ); }
 { const p = P.newRun( 130, 18 ); let h = 0; run( p, ( q, t ) => ( { jump: t === 0 } ), 1.5, q => h = Math.max( h, q.y - P.groundHeight( q.x, q.s ) ) ); ok( 'Sprung hebt ab und landet', h > 0.4 && h < 2.5 && ! p.air && ! p.crash, h.toFixed( 2 ) + ' m' ); }
 { const p = P.newRun( 130, 20 ); P.addObstacle( P.centerX( 145 ), 145, 0.5 ); let c = 0; run( p, () => ( {} ), 6, q => { c = Math.max( c, q.crash ); } ); ok( 'Baum -> Sturz, danach geht es weiter', c > 2 && p.crash === 0 && p.s > 146, `s=${ p.s.toFixed( 0 ) }` ); }

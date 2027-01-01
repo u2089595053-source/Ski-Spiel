@@ -15,18 +15,26 @@ function newRun( s = RUN0, v = 6 ) {
 }
 const speedOf = p => Math.hypot( p.vx, p.vs, p.vy );
 
+// Nach einem Sturz neben das Hindernis stellen, nicht direkt davor
+function freeSpot( p, lim ) {
+	for ( let n = 0; n < 4; n ++ ) {
+		let hit = null; for ( let k = Math.floor( p.s / 4 ) - 1, e = k + 5; k <= e && ! hit; k ++ ) hit = ( obstacles.get( k ) || [] ).find( o => o.s > p.s - 2 && o.s < p.s + 15 && Math.abs( p.x - o.x ) < o.r + 1.4 );
+		if ( ! hit ) return; const c = centerX( p.s ), w = hit.r + 1.6, side = p.x >= hit.x ? 1 : - 1, free = q => Math.abs( hit.x + q * w - c ) < lim; p.x = hit.x + ( free( side ) ? side : - side ) * w;
+	}
+}
 function crashRun( p, why ) { if ( p.crash > 0 || p.safe > 0 ) return; p.crash = 2.1; p.crashWhy = why; p.crashSide = p.vx - p.edge > 0 ? 1 : - 1; p.events.push( 'crash' ); }
 
 // inp: steer -1..1, tuck, jump (nur im Moment des Druecks wahr)
 function physicsStep( p, inp, dt = STEP ) {
 	p.t += dt; p.safe = Math.max( 0, ( p.safe || 0 ) - dt );
 	const u = p.x - centerX( p.s ), hw = halfWidth( p.s ), ice = pisteIce( u, p.s ), deep = sstep( 0, 3, Math.abs( u ) - hw );
+	if ( p.finish && speedOf( p ) < 0.4 && ! p.air ) { p.vx = p.vs = p.vy = 0; p.slip *= 0.9; p.edge *= 0.95; p.lean *= 0.97; p.comp *= 0.96; return; }
 	p.deep = deep; if ( inp.jump ) p.jumpBuffer = 0.14; p.jumpBuffer -= dt;
 
 	if ( p.crash > 0 ) { // Sturz: rutscht aus, danach geht es an Ort und Stelle weiter
 		p.crash -= dt; const k = Math.exp( - dt * ( p.air ? 0.3 : 2.4 ) ); p.vx *= k; p.vs *= k;
 		p.vy -= G * dt; p.x += p.vx * dt; p.s += p.vs * dt; p.y += p.vy * dt; const g = groundHeight( p.x, p.s ); p.air = p.y > g + 0.05; if ( p.y <= g ) { p.y = g; p.vy = Math.max( p.vy, 0 ) * 0; }
-		if ( p.crash <= 0 ) { const c = centerX( p.s ), lim = hw - 3; p.x = clampN( p.x, c - lim, c + lim ); p.y = groundHeight( p.x, p.s ); p.vx = 0; p.vs = 6; p.vy = 0; p.yaw = Math.atan( ( centerX( p.s + 2 ) - c ) / 2 ); p.edge = p.tuck = p.slip = p.lean = p.charge = p.hold = 0; p.air = false; p.crash = 0; p.safe = 1.2; p.events.push( 'up' ); }
+		if ( p.crash <= 0 ) { const c = centerX( p.s ), lim = hw - 3; p.x = clampN( p.x, c - lim, c + lim ); freeSpot( p, lim ); p.y = groundHeight( p.x, p.s ); p.vx = 0; p.vs = 6; p.vy = 0; p.yaw = Math.atan( ( centerX( p.s + 2 ) - c ) / 2 ); p.edge = p.tuck = p.slip = p.lean = p.charge = p.hold = 0; p.air = false; p.crash = 0; p.safe = 1.2; p.events.push( 'up' ); }
 		return;
 	}
 
@@ -39,7 +47,7 @@ function physicsStep( p, inp, dt = STEP ) {
 	if ( p.air ) {
 		p.airT += dt; p.yaw += p.edge * 0.55 * dt * ( p.yaw * p.edge > 0 && Math.abs( p.yaw ) > PHYS.maxYaw ? 0 : 1 ); const k = 1 - PHYS.dragTuck * 0.6 * speedOf( p ) * dt; p.vx *= k; p.vs *= k; p.vy -= G * dt;
 		p.x += p.vx * dt; p.s += p.vs * dt; p.y += p.vy * dt; p.lean += ( p.edge * 0.22 - p.lean ) * ( 1 - Math.exp( - dt * 5 ) );
-		const g = groundHeight( p.x, p.s );
+		const g = groundHeight( p.x, p.s ); if ( p.airT <= 0.06 ) p.y = Math.max( p.y, g ); // direkt nach dem Abheben nicht einsinken
 		if ( p.y <= g && p.airT > 0.06 ) {
 			const n = groundNormal( p.x, p.s, 1.4 ), vn = p.vx * n.x + p.vy * n.y - p.vs * n.z; // z = -s
 			p.y = g; p.air = false; p.impact = Math.max( 0, - vn ); p.vx -= n.x * vn; p.vy -= n.y * vn; p.vs += n.z * vn;
@@ -59,7 +67,7 @@ function physicsStep( p, inp, dt = STEP ) {
 	const guard = rel * p.edge > 0 ? 1 - sstep( PHYS.maxYaw * 0.55, PHYS.maxYaw, Math.abs( rel ) ) : 1;
 	p.yaw += p.edge * turn * guard * dt - rel * ( 1 - Math.abs( want ) ) * 0.55 * dt;
 	// Fahrtrichtung folgt den Ski, soweit die Kanten greifen
-	let dir = Math.atan2( p.vx, p.vs ), slip = wrapAngle( p.yaw - dir ); const grip = lerp( PHYS.grip, PHYS.gripIce, ice ) * lerp( 1, 0.8, deep ) * lerp( 0.62, 1, Math.max( Math.abs( p.edge ), 1 - Math.abs( want ) ) );
+	let dir = Math.atan2( p.vx, p.vs ), slip = wrapAngle( p.yaw - dir ); const grip = lerp( PHYS.grip, PHYS.gripIce, ice ) * lerp( 1, 0.8, deep ) * lerp( 0.62, 1, Math.max( Math.abs( p.edge ), 1 - Math.abs( want ) ) ) * ( p.finish ? 0.12 : 1 );
 	const maxTurn = grip / Math.max( v, 4 ) * dt, d = clampN( slip * ( 1 - Math.exp( - dt * 14 ) ), - maxTurn, maxTurn ); dir += d; slip -= d; p.slip = slip;
 	const lat = d / dt * v; // Querbeschleunigung
 	// Kraefte laengs
@@ -67,11 +75,12 @@ function physicsStep( p, inp, dt = STEP ) {
 	const sx = Math.sin( dir ), cz = Math.cos( dir ), along = new THREE.Vector3( sx, ( - n.x * sx + n.z * cz ) / n.y, - cz ).normalize();
 	const drift = sstep( 0.10, 0.60, Math.abs( slip ) ), mu = lerp( lerp( PHYS.glide, PHYS.glideIce, ice ), PHYS.glideDeep, deep );
 	let acc = - G * along.y - mu * G * n.y - lerp( PHYS.drag, PHYS.dragTuck, p.tuck ) * v * v - PHYS.edgeDrag * p.edge * p.edge - PHYS.scrub * drift;
-	if ( v < 7 ) acc += 4 * ( 1 - v / 7 ); // anschieben
+	if ( p.finish ) acc -= 4; // Auslauf
+	else if ( v < 7 ) acc += 4 * ( 1 - v / 7 ); // anschieben
 	// Lange, saubere Schwuenge werden allmaehlich etwas schneller, solange sich die Fahrt noch dreht
 	const clean = Math.abs( p.edge ) > 0.45 && Math.abs( slip ) < 0.13 && v > 9; p.hold = clean ? p.hold + dt : Math.max( 0, p.hold - dt * 4 );
 	acc += PHYS.longCarve * sstep( 0.4, 1.3, p.hold ) * Math.min( 1, guard * 4 );
-	v = Math.max( 1.5, v + acc * dt );
+	v = Math.max( p.finish ? 0 : 1.5, v + acc * dt );
 	// Sauberer Schwung laedt auf, beim Umkanten gibt es Schub
 	if ( clean ) p.charge = Math.min( 1, p.charge + dt * 0.9 ); else if ( drift > 0.4 ) p.charge = Math.max( 0, p.charge - dt * 2 );
 	if ( p.charge > 0.25 && Math.abs( p.edge ) < 0.22 ) { v += 1.3 * p.charge; p.events.push( 'boost' ); p.charge = 0; }
@@ -89,9 +98,10 @@ function physicsStep( p, inp, dt = STEP ) {
 }
 const wrapAngle = a => Math.atan2( Math.sin( a ), Math.cos( a ) );
 
+const BARRIERS = [ ...NETS, ...WALLS ];
 function obstaclesStep( p ) {
 	const c = centerX( p.s ), u = p.x - c, over = p.y - groundHeight( p.x, p.s );
-	for ( const [ s0, s1, sd, off ] of NETS ) { // Fangnetz federt zurueck
+	for ( const [ s0, s1, sd, off ] of BARRIERS ) { // Fangnetz federt zurueck
 		const edge = halfWidth( p.s ) + off - 0.35, pen = u * sd - edge; if ( p.s < s0 || p.s > s1 || pen < 0 || pen > 1.4 || over > 1.9 ) continue;
 		p.x = c + sd * edge; const out = p.vx * sd; if ( out > 0 ) { p.events.push( 'net' ); p.vx = - sd * out * 0.35; p.vs *= 0.86; p.yaw = Math.atan2( p.vx, p.vs ); if ( out > 13 ) crashRun( p, 'Netz' ); }
 	}
@@ -103,13 +113,17 @@ function obstaclesStep( p ) {
 }
 
 // ---------- Ideallinie und einfacher Testfahrer ----------
-const WAVE = 92, AMP = 7;
-const carveEnv = s => 1 - sstep( 240, 272, s ) * ( 1 - sstep( 420, 452, s ) );
-const lateral = s => AMP * carveEnv( s ) * sstep( RUN0, RUN0 + 30, s ) * Math.sin( ( s - RUN0 ) * TAU / WAVE );
-const pathX = s => centerX( s ) + lateral( s );
-const gates = []; for ( let k = 0; k < 14; k ++ ) { const s = RUN0 + WAVE * ( 0.25 + k * 0.5 ), e = carveEnv( s ); if ( e > 0.95 && s < 620 && ! ( s > 225 && s < 480 ) ) { const sd = k % 2 ? - 1 : 1; gates.push( { s, u: sd * ( AMP - 1.75 ), side: sd } ); } }
+// Torlauf-Abschnitte: [Anfang, Wellenlaenge, Tore]. Je schneller die Stelle, desto weiter stehen die Tore auseinander.
+const AMP = 7, ZONES = [ [ RUN0, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
+const zoneEnv = ( [ a, w, n ], s ) => sstep( a, a + 0.22 * w, s ) * ( 1 - sstep( a + ( n / 2 - 0.22 ) * w, a + n / 2 * w, s ) );
+const carveEnv = s => ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
+const lateral = s => ZONES.reduce( ( m, z ) => m + AMP * zoneEnv( z, s ) * Math.sin( ( s - z[ 0 ] ) * TAU / z[ 1 ] ), 0 );
+// Wege um die Hindernisse
+const DODGE = [ [ 690, 5.2, 20 ], [ 731, 1.2, 16 ], [ 1330, - 3.6, 18 ], [ 1368, 1.0, 16 ] ], dodge = s => DODGE.reduce( ( m, [ c, a, w ] ) => m + a * bump( s, c, w ), 0 );
+// Tor = zwei gleiche Fahnen, dazwischen durch. u = innere Fahne, w = Breite nach aussen
+const gates = []; for ( const [ a, w, n ] of ZONES ) for ( let k = 0; k < n; k ++ ) { const sd = k % 2 ? - 1 : 1, s = a + w * ( 0.25 + k * 0.5 ), u = AMP - 2.6; gates.push( { s, u: sd * u, side: sd, w: Math.min( 8, halfWidth( s ) - 1 - u ) } ); }
 const BOT = { near: 7.4, look: 0.58, wide: 1.60, edge: 0.07, slip: 0.08, gain: 5.3 };
 function botInput( p ) {
-	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
- return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3, jump: false };
+	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide + dodge( p.s + L ) * 1.15 - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
+ return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3 && carveEnv( p.s + 45 ) < 0.3 && Math.abs( dodge( p.s + 15 ) ) < 0.4, jump: false };
 }

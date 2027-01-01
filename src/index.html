@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Abendfahrt</title>
-<meta name="claude:search" content="Fahrbarer Prototyp eines 3D-Skirennspiels: Man carvt selbst einen steilen, verschneiten Hang in der Abendsonne hinunter, mit Schanzen, Tannen, Fangnetzen und Bergen. Steuerung per Touch-Tasten oder Tastatur, mit Hocke, Sprung und Stürzen.">
+<meta name="claude:search" content="3D-Skirennen gegen die Uhr auf der Strecke Steilklamm: rote und blaue Tore, Schanzen, Hindernisse, eine enge Felsklamm und Ziel in der Abendsonne. Steuerung per Touch-Tasten oder Tastatur.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>
 :root { color-scheme: dark; }
@@ -18,6 +18,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2440; col
 .ready #load { opacity: 0; }
 #hud { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); text-align: right; pointer-events: none; text-shadow: 0 1px 8px #0b1330aa; }
 #hud b { display: block; font-size: 44px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+#race { position: fixed; left: 50%; transform: translateX(-50%); top: max(14px, env(safe-area-inset-top)); text-align: center; pointer-events: none; text-shadow: 0 1px 8px #0b1330aa; white-space: pre; }
+#time { font-size: 38px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+#missed { font-weight: 600; min-height: 1.3em; } #missed.hot { display: inline-block; margin-top: 4px; padding: 3px 14px; border-radius: 99px; background: #c3271b; font-size: 17px; font-weight: 700; text-shadow: none; }
+#count { position: fixed; left: 0; right: 0; top: 20%; text-align: center; font-size: clamp(90px, 26vmin, 190px); line-height: 1; font-weight: 800; pointer-events: none; text-shadow: 0 3px 24px #0b133088; }
+.panel { position: fixed; inset: 0; display: none; place-content: safe center; justify-items: center; gap: 12px; padding: 16px; text-align: center; overflow-y: auto; background: linear-gradient(#14204a55, #14204a99); text-shadow: 0 1px 10px #0b1330; }
+.panel h2 { margin: 0; font-size: clamp(38px, 9vmin, 68px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; } .panel p { margin: 0; max-width: 34em; } .panel p:empty { display: none; }
+.panel button { min-height: 56px; min-width: 220px; padding: 0 28px; background: #ff7a1a; color: #1c0f02; font-size: 19px; font-weight: 700; }
+#begin { place-content: space-between center; padding: max(26px, env(safe-area-inset-top)) 16px max(30px, env(safe-area-inset-bottom)); background: linear-gradient(#14204acc, #14204a99 34%, #14204a00 60%); } #begin > div { display: grid; gap: 10px; justify-items: center; } #begin button { justify-self: center; }
+@media (min-height: 600px) { #begin { padding-top: 11vh; padding-bottom: 12vh; } }
+[data-phase=bereit] #begin, .done #finish { display: grid; }
+#finish dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 26px; text-align: left; font-size: 17px; } #finish dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } #newBest { font-weight: 700; }
+#fps span { display: none; } .paused #fps span { display: inline; }
 #fps { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); font-size: 13px; pointer-events: none; text-shadow: 0 1px 6px #0b1330; font-variant-numeric: tabular-nums; }
 button { border: 0; border-radius: 10px; background: #101a38b8; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 3px solid #ffb27a; outline-offset: 2px; }
@@ -36,8 +48,6 @@ svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 3; stroke-line
 .key .ico { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #14224b99); transition: stroke .1s; }
 .key.on .press { opacity: .95; } .key.on .ico { stroke: #16244e; filter: none; } .key.on .rim { stroke-opacity: 1; }
 body:not(.touch) #padStyle { display: none; }
-#hint { position: fixed; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; font-size: 19px; font-weight: 600; text-shadow: 0 1px 10px #0b1330; transition: opacity .6s; padding: 0 20px; }
-#hint.gone, .paused #hint, .bench #hint { opacity: 0; }
 .touch .keys, body:not(.touch) .fingers { display: none; }
 #menu { z-index: 2; position: fixed; inset: 0; display: none; place-content: center; justify-items: stretch; gap: 10px; pointer-events: none; padding: 20px; }
 .paused #menu { display: grid; }
@@ -58,7 +68,8 @@ body:not(.touch) #padStyle { display: none; }
 	#menu :is(p, pre) { grid-column: 1 / -1; }
 	#result { font-size: 11px; line-height: 1.35; padding: 8px 12px; columns: 2; }
 }
-body:not(.ready) :is(#hud, #pad, #fps, #pause, #hint) { visibility: hidden; }
+[data-phase=bereit] :is(#race, #hud, #pad, #pause), [data-phase=ziel] :is(#pad, #pause, #hud), .done #race, :is(.paused, .bench) :is(#race, #count, .panel) { display: none; }
+body:not(.ready) :is(#hud, #pad, #fps, #pause, #race, #count, .panel) { visibility: hidden; }
 </style>
 <script type="importmap">{ "imports": {
 	"three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
@@ -73,7 +84,10 @@ body:not(.ready) :is(#hud, #pad, #fps, #pause, #hint) { visibility: hidden; }
 <div id="hud"><b id="speed">0</b>km/h</div>
 <div id="fps"></div>
 <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-<div id="hint"><span class="fingers">Unten halten: links und rechts carven<br>Bogen darüber: links Hocke, rechts Sprung</span><span class="keys">Pfeile oder A/D: Carven · S: Hocke · Leertaste: Sprung · R: Neustart · Esc: Pause</span></div>
+<div id="race"><div id="time">0:00,00</div><div id="missed"></div></div>
+<div id="count"></div>
+<div id="begin" class="panel"><div><h2>Steilklamm</h2><p>Fahre zwischen den zwei gleichfarbigen Fahnen durch. Jedes verpasste Tor kostet 3 Sekunden.</p><p><span class="fingers">Unten halten: links und rechts carven<br>Bogen darüber: links Hocke, rechts Sprung</span><span class="keys">Pfeile oder A/D: Carven · S: Hocke · Leertaste: Sprung · R: Neustart · Esc: Pause</span></p><p id="bestStart"></p></div><button id="go">Start</button></div>
+<div id="finish" class="panel"><p>Im Ziel</p><h2 id="total"></h2><p id="newBest"></p><dl><dt>Fahrzeit</dt><dd id="rDrive"></dd><dt>Tore getroffen</dt><dd id="rGates"></dd><dt>Strafe</dt><dd id="rPen"></dd><dt>Bestzeit</dt><dd id="rBest"></dd></dl><button id="again">Nochmal fahren</button></div>
 <div id="benchNow"></div>
 <div id="pad"></div>
 <div id="menu"><button id="resume">Weiterfahren</button><button id="restart">Neustart</button><button id="outfit">Outfit: Blau</button><button id="padStyle">Tasten: Schwebend</button><button id="bench">Leistungstest (25 s)</button><p>In der Pause: ziehen dreht die Kamera, zwei Finger zoomen</p><pre id="result"></pre></div>

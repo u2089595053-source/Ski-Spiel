@@ -1,29 +1,36 @@
 // ---------- Streckenverlauf. s = Meter bergab (Welt-z = -s), u = seitlicher Abstand zur Mittellinie ----------
-const S0 = - 70, S1 = 780, RUN0 = 15, RUN1 = 650;
-const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 );
+const S0 = - 70, S1 = 1640, RUN0 = 15, RUN1 = 1500;
+const DL = 900; // um so viel rueckt die ferne Landschaft talwaerts
+const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
 const profile = ( () => {
-	const n = 6200, off = 900, t = new Float32Array( n ); let y = 0;
+	const n = 7200, off = 900, t = new Float32Array( n ); let y = 0;
 	const sl = s => {
-		if ( s < 900 ) return slopeAt( s );
+		if ( s < 900 + DL ) return slopeAt( s );
 		// Talboden, dann Gegenhang
-		return lerp( 0.43, 0.02, sstep( 1000, 1500, s ) ) - 0.28 * sstep( 1900, 2500, s ) * ( 1 - sstep( 3900, 4500, s ) );
+		return lerp( 0.43, 0.02, sstep( 1000, 1500, s - DL ) ) - 0.28 * sstep( 1900, 2500, s - DL ) * ( 1 - sstep( 3900, 4500, s - DL ) );
 	};
 	for ( let i = 0; i < n; i ++ ) { t[ i ] = y; y -= sl( i - off ); }
 	const ref = t[ off ]; for ( let i = 0; i < n; i ++ ) t[ i ] -= ref;
 	return s => { const f = clampN( s + off, 0, n - 2 ), i = Math.floor( f ); return t[ i ] + ( t[ i + 1 ] - t[ i ] ) * ( f - i ); };
 } )();
-const centerX = s => { const c = clampN( s, - 200, 1100 ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
-const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 );
+const centerX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
+// Klamm: enge Felsschlucht
+const GORGE = [ 850, 890, 980, 1020 ], gorge = s => sstep( GORGE[ 0 ], GORGE[ 1 ], s ) * ( 1 - sstep( GORGE[ 2 ], GORGE[ 3 ], s ) );
+const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
 
 // Schanzen: Kante bei s, Rampe davor
-const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 } ];
+const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 }, { s: 800, u: 0, w: 5.5, h: 1.15, len: 12 }, { s: 1425, u: 0, w: 6, h: 1.25, len: 13 } ];
 function kickerHeight( u, s ) {
 	let y = 0;
 	for ( const k of KICKERS ) { const d = s - k.s; if ( d < - k.len || d > 1.5 ) continue; y += k.h * ( d <= 0 ? Math.pow( 1 + d / k.len, 1.7 ) : 1 - d / 1.5 ) * sstep( k.w + 1.2, k.w - 0.4, Math.abs( u - k.u ) ); }
 	return y;
 }
 // Fangnetze: [von, bis, Seite, Abstand zum Pistenrand]
-const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ] ];
+const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
+// Felswaende der Klamm halten wie ein Netz, sind aber hart
+const WALLS = [ [ 862, 1008, - 1, 1.9 ], [ 862, 1008, 1, 1.9 ] ];
+// Hindernisse auf der Piste (nur auf dieser Strecke)
+const HAZARDS = [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
 // Hindernisse, nach s in 4-m-Faechern abgelegt
 const obstacles = new Map(), addObstacle = ( x, s, r ) => { const k = Math.floor( s / 4 ); if ( ! obstacles.has( k ) ) obstacles.set( k, [] ); obstacles.get( k ).push( { x, s, r } ); };
 
@@ -36,8 +43,9 @@ function terrainHeight( x, s, fine = true ) {
 	y += ( vnoise( x * 0.055 + 40, s * 0.045 ) - 0.5 ) * ( 0.9 + 3.2 * out );
 	if ( fine ) y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out );
 	y += bump( a, 2.6, 2.1 ) * 0.75; // Schneewall am Pistenrand
+	const g = gorge( s ); if ( g > 0 && a > 0 ) y += g * ( 12 * sstep( 1.2, 8, a ) + 5 * sstep( 2, 7, a ) * vnoise( x * 0.16, s * 0.13 + 3 ) + 2.6 * sstep( 1.6, 4, a ) * ( vnoise( x * 0.05 + 7, s * 0.37 ) - 0.5 ) ) * ( 1 - sstep( 30, 75, a ) );
 	if ( a > 0 ) {
-		const near = 1 - sstep( 900, 1500, s );
+		const near = 1 - sstep( 900, 1500, s - DL );
 		if ( u < 0 ) {
 			y += ( 0.30 * a * sstep( 0, 22, a ) + 0.40 * Math.max( 0, a - 70 ) ) * ( a < 1400 ? 1 : 1400 / a ) * lerp( 0.55, 1, near );
 		} else {
@@ -49,7 +57,7 @@ function terrainHeight( x, s, fine = true ) {
 			y += m * ( ridged( x * 0.00125 + 3, s * 0.00125, 6 ) - 0.42 ) * 430;
 		}
 	}
-	if ( s > 1700 ) y += sstep( 1900, 3400, s ) * ( ridged( x * 0.00085 + 8.3, s * 0.00085 + 1.7, 6 ) - 0.36 ) * 900;
+	if ( s > 1700 + DL ) y += sstep( 1900, 3400, s - DL ) * ( ridged( x * 0.00085 + 8.3, ( s - DL ) * 0.00085 + 1.7, 6 ) - 0.36 ) * 900;
 	return y;
 }
 
@@ -96,7 +104,7 @@ const nearS = []; for ( let s = S0; s <= S1; s += 1 ) nearS.push( s );
 const nearGrid = buildGrid( nearU, nearS, true );
 
 const farX = axis( 200, 26, 1.035, 4200 );
-const farS = []; for ( let s = - 500, d = 26; s < 5000; s += d ) { farS.push( s ); if ( s > 1000 ) d = Math.min( 42, d * 1.02 ); }
+const farS = []; for ( let s = - 500, d = 26; s < 5000 + DL; s += d ) { farS.push( s ); if ( s > 1000 + DL ) d = Math.min( 42, d * 1.02 ); }
 const farGrid = buildGrid( farX, farS, false );
 function lookup( arr, v ) { let a = 0, b = arr.length - 1; while ( b - a > 1 ) { const m = a + b >> 1; if ( arr[ m ] <= v ) a = m; else b = m; } return a + clampN( ( v - arr[ a ] ) / ( arr[ b ] - arr[ a ] ), 0, 1 ); }
 function farHeight( x, s ) {
@@ -104,6 +112,7 @@ function farHeight( x, s ) {
 	const y = k => p[ k * 3 + 1 ];
 	return lerp( lerp( y( j * n + i ), y( j * n + i + 1 ), a ), lerp( y( j * n + n + i ), y( j * n + n + i + 1 ), a ), b );
 }
+const drop = s => profile( clampN( s, 0, DL ) ); // Hoehenverlust der laengeren Piste
 // Strahl zur Sonne: liegt ein Berg davor?
 function sunVisible( x, y, s ) {
 	let v = 1;
@@ -111,15 +120,15 @@ function sunVisible( x, y, s ) {
 		const h = farHeight( x + SUN_FAR.x * t, s - SUN_FAR.z * t ), c = ( y + SUN_FAR.y * t + 6 - h ) / t; v = Math.min( v, clampN( 0.5 + c * 26, 0, 1 ) );
 		if ( v <= 0 ) return 0;
 	}
-	return v * sstep( - 560, - 120, y );
+	return v * sstep( - 560, - 120, y - drop( s ) );
 }
-const forestAt = ( x, s ) => sstep( 0.36, 0.60, fbm( x * 0.006 + 20, s * 0.006, 3 ) ) * ( 1 - sstep( 90, 260, farHeight( x, s ) + 120 - vnoise( x * 0.004, s * 0.004 ) * 160 ) );
+const forestAt = ( x, s ) => sstep( 0.36, 0.60, fbm( x * 0.006 + 20, s * 0.006, 3 ) ) * ( 1 - sstep( 90, 260, farHeight( x, s ) - drop( s ) + 120 - vnoise( x * 0.004, s * 0.004 ) * 160 ) );
 for ( const g of [ farGrid, nearGrid ] ) {
 	g.sun = new Float32Array( g.nx * g.ns );
 	for ( let k = 0; k < g.sun.length; k ++ ) g.sun[ k ] = g === nearGrid ? 1 : sunVisible( g.pos[ k * 3 ], g.pos[ k * 3 + 1 ], - g.pos[ k * 3 + 2 ] );
 }
 
-farGrid.forest = new Float32Array( farGrid.nx * farGrid.ns ).map( ( _, k ) => { const x = farGrid.pos[ k * 3 ], s = - farGrid.pos[ k * 3 + 2 ]; return Math.abs( x - centerX( s ) ) < 60 && s < 1000 ? 0 : forestAt( x, s ); } );
+farGrid.forest = new Float32Array( farGrid.nx * farGrid.ns ).map( ( _, k ) => { const x = farGrid.pos[ k * 3 ], s = - farGrid.pos[ k * 3 + 2 ]; return Math.abs( x - centerX( s ) ) < 60 && s < 1000 + DL ? 0 : forestAt( x, s ); } );
 
 // Hoehe der sichtbaren Piste (bilinear aus dem feinen Gitter)
 function groundHeight( x, s ) {
@@ -131,3 +140,4 @@ function groundHeight( x, s ) {
 function groundNormal( x, s, e = 0.9 ) {
 	return new THREE.Vector3( groundHeight( x - e, s ) - groundHeight( x + e, s ), 2 * e, - ( groundHeight( x, s - e ) - groundHeight( x, s + e ) ) ).normalize();
 }
+for ( const h of HAZARDS ) addObstacle( centerX( h.s ) + h.u, h.s, h.r ? h.r * 0.95 : 0.5 );

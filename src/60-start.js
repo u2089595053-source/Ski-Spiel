@@ -1,17 +1,17 @@
 const ui = id => document.getElementById( id );
-const state = { run: null, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0 };
+const state = { run: null, race: null, flash: 0, shown: false, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0 };
 const view = { yaw: 0, pitch: 0, zoom: 1, pos: V3(), look: V3(), dir: V3( 0, - 0.4, - 1 ).normalize(), roll: 0, drop: 0, ready: false };
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.12, 9000 );
 
 // ---------- Eingabe ----------
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowDown: 'tuck', KeyS: 'tuck', Space: 'jump', KeyR: 'restart', Escape: 'pause' };
 const held = { left: new Set(), right: new Set(), tuck: new Set(), jump: new Set() }; let jumpEdge = false;
-const press = ( a, src ) => { if ( a === 'jump' && ! held.jump.size ) jumpEdge = true; held[ a ]?.add( src ); ui( 'hint' ).classList.add( 'gone' ); }, release = src => { for ( const k in held ) held[ k ].delete( src ); };
+const press = ( a, src ) => { if ( a === 'jump' && ! held.jump.size ) jumpEdge = true; held[ a ]?.add( src );  }, release = src => { for ( const k in held ) held[ k ].delete( src ); };
 function readInput() {
 	if ( state.bot ) return botInput( state.run );
 	const i = { steer: ( held.right.size ? 1 : 0 ) - ( held.left.size ? 1 : 0 ), tuck: held.tuck.size > 0, jump: jumpEdge }; jumpEdge = false; return i;
 }
-function restart() { state.run = newRun(); state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
+function restart( phase = state.bot || window.skiManual ? 'lauf' : 'start' ) { state.run = newRun(); state.race = newRace( phase ); if ( phase !== 'lauf' ) state.run.vs = state.run.vy = 0; state.flash = state.fade = 0; view.yaw = phase === 'bereit' ? - 0.75 : 0; view.pitch = 0; view.zoom = phase === 'bereit' ? 1.15 : 1; state.shown = false; jumpEdge = false; state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
 
 // Physik -> sichtbarer Zustand, einmal je Bild
 function syncState( dt ) {
@@ -45,10 +45,19 @@ function syncState( dt ) {
 	for ( const ev of p.events ) if ( ev === 'land' ) { st.shake = Math.min( 1, p.impact / 9 ); for ( let i = 0; i < 26; i ++ ) { const a = R() * TAU, q = 1 + R() * 3.5; spray.emit( st.pos.x + Math.cos( a ) * 0.3, st.pos.y + 0.05, st.pos.z + Math.sin( a ) * 0.3, st.vel.x * 0.55 + Math.cos( a ) * q, st.vel.y * 0.5 + 0.6 + R() * 2, st.vel.z * 0.55 + Math.sin( a ) * q, 0.3 + R() * 0.5, 0.5 + R() * 0.7, 0.55, 0 ); } } else if ( ev === 'crash' ) st.shake = 1;
 	p.events.length = 0; st.shake *= Math.exp( - dt * 5 );
 	spray.step( dt ); U.rider.value.copy( st.pos ); U.speed.value = st.v; U.wind.value.copy( st.vel ); updateTreeLod( st.s );
-	st.fade = Math.min( sstep( RUN1, RUN1 - 16, st.s ), 1 ); camStep( dt );
+	st.fade = Math.min( 1, st.fade + dt * 4 ); st.flash = Math.max( 0, st.flash - dt ); camStep( dt );
 }
 let acc = 0;
-function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc >= STEP ) { physicsStep( state.run, readInput() ); acc -= STEP; n ++; } if ( n ) { if ( state.run.s > RUN1 ) restart(); else syncState( n * STEP ); } return n * STEP; }
+function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc >= STEP ) { raceTick(); acc -= STEP; n ++; } if ( n ) { if ( state.bot && state.race.phase === 'ziel' ) restart(); else syncState( n * STEP ); } return n * STEP; }
+// Ein Takt Rennen: bereit -> start (Countdown) -> lauf -> ziel
+function raceTick() {
+	const r = state.race, p = state.run;
+	if ( r.phase === 'bereit' ) return;
+	if ( r.phase === 'start' ) { jumpEdge = false; r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
+	const s0 = p.s, x0 = p.x; physicsStep( p, r.phase === 'ziel' ? finishInput( r, p ) : readInput() ); raceStep( r, p, s0, x0 );
+	if ( r.phase === 'ziel' ) r.after = ( r.after ?? 0 ) + STEP;
+	for ( const e of r.events ) if ( e.type === 'verpasst' ) state.flash = 1.6; r.events.length = 0;
+}
 
 // ---------- Kamera ----------
 // follow: groesster Schwenk (rad), soft: wie schnell er erreicht wird, spring: Traegheit, roll: Neigung in Kurven
@@ -96,21 +105,26 @@ async function start() {
 	scene.fogNode = hazeNode();
 
 	await tell( 'Berg wird geformt' );
-	const snowM = makeSnowMaterial(), ROWS = nearS.length - 1, CH = 6;
+	const snowM = makeSnowMaterial(), ROWS = nearS.length - 1, CH = 12;
 	for ( let c = 0; c < CH; c ++ ) { const a = Math.round( ROWS * c / CH ), b = Math.round( ROWS * ( c + 1 ) / CH ), m = new THREE.Mesh( gridGeometry( nearGrid, a, b ), snowM ); m.receiveShadow = true; scene.add( m ); }
 	// Ferne Berge: unter der feinen Piste ausgespart bzw. abgesenkt
 	const inside = k => { const x = farGrid.pos[ k * 3 ], s = - farGrid.pos[ k * 3 + 2 ]; return Math.abs( x - centerX( s ) ) < 96 && s > S0 + 20 && s < S1 - 20; };
 	for ( let k = 0; k < farGrid.nx * farGrid.ns; k ++ ) if ( inside( k ) ) farGrid.pos[ k * 3 + 1 ] -= 9;
 	const fm = new THREE.Mesh( gridGeometry( farGrid, 0, farGrid.ns - 1, ( i, j ) => { const k = j * farGrid.nx + i; return inside( k ) && inside( k + 1 ) && inside( k + farGrid.nx ) && inside( k + farGrid.nx + 1 ); } ), makeMountainMaterial() ); fm.receiveShadow = true; fm.frustumCulled = false; scene.add( fm );
 	await tell( 'Wald wächst' ); addTrees(); addRocks();
-	await tell( 'Piste wird gesichert' ); addNets(); addGates( gates ); addHuts();
+	await tell( 'Piste wird gesichert' ); addNets(); addGates( gates ); addArches(); addHuts();
 	await tell( 'Fahrer macht sich bereit' ); buildRider();
 
 	// Abendsonne mit einmal berechneter, grosser Schattenkarte
-	const sun = new THREE.DirectionalLight( new THREE.Color( 1.0, 0.70, 0.45 ), 10.5 ), box = new THREE.Box3(), mid = V3( centerX( 330 ), profile( 330 ), - 330 ); sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); scene.add( sun, sun.target );
-	const sc = sun.shadow.camera; sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); { const o = new THREE.Object3D(); const m = new THREE.Matrix4().lookAt( sun.position, mid, sc.up ); o.quaternion.setFromRotationMatrix( m ).invert(); const p = V3(); for ( let s = - 20; s <= 700; s += 12 ) for ( let u = - 50; u <= 46; u += 12 ) for ( const t of [ 0, 17 ] ) { const x = centerX( s ) + u; p.set( x, groundHeight( x, s ) + t, - s ).sub( sun.position ).applyQuaternion( o.quaternion ); box.expandByPoint( p ); } }
-	Object.assign( sc, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max( 1, - box.max.z - 60 ), far: - box.min.z + 20 } ); sc.updateProjectionMatrix();
-	const mx = MOBILE ? 4096 : Math.min( 8192, 8192 ), ratio = ( box.max.y - box.min.y ) / ( box.max.x - box.min.x ); sun.castShadow = true; sun.shadow.mapSize.set( mx, clampN( Math.round( mx * ratio * 1.4 / 256 ) * 256, 1024, 4096 ) ); sun.shadow.bias = - 0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1.6; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
+	// Die Schattenkarte deckt 720 m Piste ab und rueckt alle 300 m mit
+	const sun = new THREE.DirectionalLight( new THREE.Color( 1.0, 0.70, 0.45 ), 10.5 ), box = new THREE.Box3(), sc = sun.shadow.camera; scene.add( sun, sun.target ); sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); let sunAt = - 1;
+	const placeSun = s => {
+		const w = clampN( Math.floor( ( s - 10 ) / 300 ), 0, 3 ); if ( w === sunAt ) return; sunAt = w; const a = w * 300, mid = V3( centerX( a + 330 ), profile( a + 330 ), - a - 330 ), o = new THREE.Object3D(), p = V3();
+		sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); o.quaternion.setFromRotationMatrix( new THREE.Matrix4().lookAt( sun.position, mid, sc.up ) ).invert(); box.makeEmpty();
+		for ( let s = a - 20; s <= a + 700; s += 12 ) for ( let u = - 50; u <= 46; u += 12 ) for ( const t of [ 0, 17 ] ) { const x = centerX( s ) + u; p.set( x, groundHeight( x, s ) + t, - s ).sub( sun.position ).applyQuaternion( o.quaternion ); box.expandByPoint( p ); }
+		Object.assign( sc, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max( 1, - box.max.z - 60 ), far: - box.min.z + 20 } ); sc.updateProjectionMatrix(); sun.shadow.needsUpdate = true;
+	}; placeSun( RUN0 );
+	const mx = MOBILE ? 4096 : Math.min( 8192, 8192 ), ratio = ( box.max.y - box.min.y ) / ( box.max.x - box.min.x ); sun.castShadow = true; sun.shadow.mapSize.set( mx, clampN( Math.round( mx * ratio * 1.4 / 256 ) * 256, 1024, 4096 ) ); sun.shadow.bias = - 0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1.6; sun.shadow.autoUpdate = false;
 
 	const pipeline = makePipeline( renderer, camera );
 	renderer.setRenderTarget( trackRT ); renderer.setClearColor( 0x000000, 1 ); renderer.clear(); renderer.setRenderTarget( null );
@@ -131,12 +145,24 @@ async function start() {
 	let target = null;
 	const draw = () => {
 		if ( state.paused ) camStep( 0 ); calcVP( vp ); if ( ! moved || ! view.old ) vpOld.copy( vp ); prevVP.value.copy( vpOld ); camWorld.value.copy( camera.matrixWorld ); projInv.value.copy( camera.projectionMatrixInverse ); dome.position.copy( camera.position );
-		blurAmount.value = moved ? 0.85 * STEP / moved : 0;
+		placeSun( state.s ); blurAmount.value = moved ? 0.85 * STEP / moved : 0;
 		tracks();
 		renderRiderShadow( renderer, scene, state.pos.clone().addScaledVector( state.up, 0.62 ).add( V3( state.up.x, 0, 0 ) ) );
-		renderer.setRenderTarget( target ); pipeline.render(); renderer.setRenderTarget( null ); ui( 'fade' ).style.opacity = 1 - state.fade; ui( 'speed' ).textContent = Math.round( state.v * 3.6 );
+		renderer.setRenderTarget( target ); pipeline.render(); renderer.setRenderTarget( null ); ui( 'fade' ).style.opacity = 1 - state.fade; hud();
 	};
 
+	const store = { get: k => { try { return localStorage.getItem( k ); } catch { return null; } }, set: ( k, v ) => { try { localStorage.setItem( k, v ); } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } } };
+	// ---------- Anzeige ----------
+	const KEY = 'ski.best.steilklamm', put = ( id, t ) => { const e = ui( id ); if ( e.textContent !== t ) e.textContent = t; }, best = () => { const b = Number( store.get( KEY ) ); return b > 0 ? b : null; };
+	let phase = '';
+	const hud = () => {
+		const r = state.race; put( 'speed', String( Math.round( state.v * 3.6 ) ) ); put( 'time', clock( r.time ) ); put( 'missed', state.flash > 0 ? `Tor verpasst  +${ PENALTY } s` : r.missed ? `${ r.missed } ${ r.missed === 1 ? 'Tor' : 'Tore' } verpasst` : '' ); ui( 'missed' ).classList.toggle( 'hot', state.flash > 0 );
+		put( 'count', r.phase === 'start' ? String( Math.ceil( r.wait / COUNT ) ) : r.phase === 'lauf' && r.time < 0.8 && ! state.bot ? 'Los!' : '' );
+		if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; if ( phase === 'bereit' ) put( 'bestStart', best() ? `Deine Bestzeit: ${ clock( best() ) }` : '' ); }
+		if ( r.phase !== 'ziel' || state.shown || r.after < 1.8 || state.bot ) { document.body.classList.toggle( 'done', state.shown ); return; }
+		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old - 0.005; if ( top ) store.set( KEY, t.toFixed( 3 ) );
+		put( 'total', clock( t ) ); put( 'rDrive', clock( r.time ) ); put( 'rGates', `${ r.passed } von ${ gates.length }` ); put( 'rPen', `+${ r.missed * PENALTY } s` ); put( 'rBest', clock( top ? t : old ) ); put( 'newBest', top ? ( old ? `Neue Bestzeit, ${ ( old - t ).toFixed( 2 ).replace( '.', ',' ) } s schneller` : 'Deine erste Bestzeit' ) : `${ ( t - old ).toFixed( 2 ).replace( '.', ',' ) } s hinter deiner Bestzeit` ); document.body.classList.add( 'done' );
+	};
 	const after = () => { vpOld.copy( vp ); view.old = true; };
 
 	// ---------- Bedienung ----------
@@ -145,16 +171,15 @@ async function start() {
 	el.addEventListener( 'pointermove', e => { if ( ! state.paused ) return; const p = pts.get( e.pointerId ); if ( ! p ) return; const dx = e.clientX - p[ 0 ], dy = e.clientY - p[ 1 ]; p[ 0 ] = e.clientX; p[ 1 ] = e.clientY; if ( pts.size === 1 ) { view.yaw -= dx * 0.006; view.pitch = clampN( view.pitch + dy * 0.004, - 0.5, 1.1 ); } else if ( pts.size === 2 ) { const [ a, b ] = [ ...pts.values() ], d = Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ); if ( pinch ) view.zoom = clampN( view.zoom * pinch / d, 0.35, 3 ); pinch = d; } } );
 	for ( const t of [ 'pointerup', 'pointercancel' ] ) el.addEventListener( t, e => { pts.delete( e.pointerId ); pinch = 0; } );
 	el.addEventListener( 'wheel', e => { e.preventDefault(); view.zoom = clampN( view.zoom * Math.exp( e.deltaY * 0.001 ), 0.35, 3 ); }, { passive: false } );
-	const pause = on => { state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); document.body.classList.remove( 'showpad' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
+	const pause = on => { if ( ( on ?? ! state.paused ) && ! bench && ! [ 'start', 'lauf' ].includes( state.race.phase ) && ! window.skiManual ) return; state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); document.body.classList.remove( 'showpad' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
 	const resetView = () => { view.yaw = view.pitch = 0; view.zoom = 1; };
-	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); };
+	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); }; ui( 'go' ).onclick = ui( 'again' ).onclick = () => restart();
 	let fit = 0; ui( 'outfit' ).onclick = () => { fit = ( fit + 1 ) % OUTFITS.length; setOutfit( fit ); ui( 'outfit' ).textContent = 'Outfit: ' + OUTFITS[ fit ].name; };
 	// Tastenstil: wechselbar, wird gemerkt (falls der Browser das Speichern erlaubt)
-	const store = { get: k => { try { return localStorage.getItem( k ); } catch { return null; } }, set: ( k, v ) => { try { localStorage.setItem( k, v ); } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } } };
 	let padStyle = + ( store.get( 'ski.tasten' ) ?? 1 ); if ( ! PADS[ padStyle ] ) padStyle = 1;
 	const drawPad = () => { ui( 'pad' ).className = 's' + padStyle; ui( 'pad' ).innerHTML = padHTML( padStyle ); ui( 'padStyle' ).textContent = 'Tasten: ' + PADS[ padStyle ]; }; drawPad();
 	ui( 'padStyle' ).onclick = () => { padStyle = ( padStyle + 1 ) % PADS.length; store.set( 'ski.tasten', padStyle ); drawPad(); document.body.classList.add( 'showpad' ); };
-	addEventListener( 'keydown', e => { const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
+	addEventListener( 'keydown', e => { if ( e.code === 'Enter' && ! e.repeat && ! state.paused && e.target.tagName !== 'BUTTON' && ( state.race.phase === 'bereit' || state.shown ) ) { restart(); return; } const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
 	addEventListener( 'keyup', e => release( e.code ) ); addEventListener( 'blur', () => { for ( const k in held ) held[ k ].clear(); } );
 	// Touch: ein Finger darf von links nach rechts rutschen, mehrere Finger gleichzeitig
 	const pad = ui( 'pad' ), hit = e => document.elementFromPoint( e.clientX, e.clientY )?.closest?.( '[data-act]' )?.dataset.act, show = () => pad.querySelectorAll( '[data-act]' ).forEach( b => b.classList.toggle( 'on', held[ b.dataset.act ].size > 0 ) );
@@ -182,8 +207,8 @@ async function start() {
 		bench = null; state.bot = false; setScale( b.keep ); document.body.classList.remove( 'bench' ); ui( 'result' ).textContent = `${ backend }, ${ innerWidth }×${ innerHeight }, Pixel ${ devicePixelRatio }\n` + b.rows.join( '\n' ); restart(); pause( true );
 	};
 
-	restart(); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, physics: { newRun, physicsStep, crashRun }, restart, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
+	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, low = 0, high = 0, warm = 4, cpuSum = 0;
@@ -191,7 +216,7 @@ async function start() {
 		const now = performance.now(), raw = ( now - last ) / 1000, dt = Math.min( 0.1, raw ); last = now; const c0 = performance.now(); moved = state.paused ? 0 : advance( dt ); draw(); after(); frames ++; cpuSum += performance.now() - c0;
 		if ( bench ) { benchStep( raw, performance.now() - c0 ); mark = now; frames = cpuSum = 0; return; }
 		if ( now - mark < 1000 ) return;
-		const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).textContent = `${ Math.round( fps ) } Bilder/s · ${ backend } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms`; cpuSum = 0;
+		const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).innerHTML = `${ Math.round( fps ) } Bilder/s<span> · ${ backend } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms</span>`; cpuSum = 0;
 		if ( warm > 0 ) { warm --; return; } // Anlauf-Ruckler nicht werten
 		low = fps < 52 ? low + 1 : 0; high = fps > 57 ? high + 1 : 0; ceiling += 0.002;
 		if ( low >= 2 ) { ceiling = scale * 0.97; setScale( scale * 0.9 ); low = high = 0; } else if ( high >= 3 && scale * 1.07 < ceiling ) { setScale( scale * 1.07 ); high = 0; }

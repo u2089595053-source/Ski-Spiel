@@ -22,3 +22,6 @@
 - Kamera ruhiger: bleibt an der Piste ausgerichtet und schwingt begrenzt mit. Testfahrt ohne Sturz: Schwenk 44° -> 15°, Drehtempo 42 -> 12 Grad/s, Neigung 12° -> 3°. Werte in `CAM` (`src/60-start.js`).
 
 **Verbindungstest** (`verbindungstest/`): GitHub Pages (Emils Wahl A), PeerJS mit Raumcode. Misst Verzögerung, Verluste und Weg. Offen: echter Vermittlungs- und Umweg-Server, verschiedene Netzwerke.
+
+## Verbindungstest auf echten Geraeten
+Beide im WLAN: 16 ms, 0 % Verlust, direkt. WLAN und Mobilfunk: 47 ms, 0 % Verlust, direkt. Umweg-Server von PeerJS erzwungen: keine Verbindung. Alternativen (Entscheidung in Etappe 7): Cloudflare Realtime TURN (1000 GB/Monat frei, Konto noetig), Open Relay von Metered (20 GB/Monat frei laut Projektseite, Konto noetig), oder ohne Umweg-Server.

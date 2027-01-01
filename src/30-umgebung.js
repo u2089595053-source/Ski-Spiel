@@ -81,7 +81,7 @@ function farSpruceGeometry() {
 }
 
 const isClear = ( x, s, r ) => hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
-const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
+const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 }, { s: 1566, u: 37 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
 
 const treeGroups = []; let farForest = null;
 function updateTreeLod( s ) {
@@ -105,18 +105,20 @@ function addTrees() {
 	const q = new THREE.Quaternion(), E = new THREE.Euler();
 	const mtx = ( x, y, s, h, w ) => new THREE.Matrix4().compose( new THREE.Vector3( x, y, - s ), q.setFromEuler( E.set( ( R() - 0.5 ) * 0.06, R() * TAU, ( R() - 0.5 ) * 0.06 ) ), new THREE.Vector3( h * w, h, h * w ) );
 	const wells = [];
-	for ( let i = 0; i < 5200; i ++ ) {
-		const s = lerp( - 60, 775, R() ), side = R() < 0.56 ? - 1 : 1, a = 3.5 + Math.pow( R(), 1.35 ) * 98, u = side * ( halfWidth( s ) + a ), x = centerX( s ) + u;
+	for ( let i = 0; i < 10500; i ++ ) {
+		const s = i < 5200 ? lerp( - 60, 775, R() ) : lerp( 775, S1 - 5, R() ), side = R() < 0.56 ? - 1 : 1, a = 3.5 + Math.pow( R(), 1.35 ) * 98, u = side * ( halfWidth( s ) + a ), x = centerX( s ) + u;
 		let dens = sstep( 0.36, 0.60, fbm( x * 0.021 + ( side > 0 ? 60 : 0 ), s * 0.017, 2 ) );
 		// rechts Luecken lassen, damit Abendsonne auf die Piste faellt
 		if ( side > 0 ) dens = 0.10 + 0.9 * sstep( 0.30, 0.46, vnoise( s * 0.021, 3.3 ) );
-		if ( R() > dens || ! isClear( x, s, 13 ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
+		if ( R() > dens || ! isClear( x, s, 13 ) || a < 11 * gorge( s ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
 		const min2 = a < 45 ? 3.1 : 3.9;
 		if ( wells.some( w => Math.abs( w[ 1 ] - s ) < min2 && Math.hypot( w[ 0 ] - x, w[ 1 ] - s ) < min2 ) ) continue;
 		wells.push( [ x, s ] ); if ( a < 72 ) addObstacle( x, s, 0.42 );
 		const h = 8 + R() * 11 + ( R() < 0.15 ? - 4 : 0 ), y = groundHeight( x, s ) - 0.35, chunk = Math.floor( ( s + 70 ) / 62 );
 		if ( a < ( MOBILE ? 18 : 30 ) ) { const v = R() * 2 | 0; put( `n${ v }_${ chunk }`, near[ v ], mtx( x, y, s, h, 0.9 + R() * 0.35 ) ); } else put( `m_${ chunk }`, mid, mtx( x, y, s, h, 1 + R() * 0.35 ) );
 	}
+	// Tannen auf der Piste
+	HAZARDS.filter( h => h.h ).forEach( ( h, i ) => { const x = centerX( h.s ) + h.u; put( `h${ i % 2 }_${ h.s > 1000 }`, near[ i % 2 ], mtx( x, groundHeight( x, h.s ) - 0.3, h.s, h.h, 1.25 ) ); } );
 	for ( const { geo, list } of buckets.values() ) {
 		// Jede Gruppe gibt es in bis zu drei Detailstufen, sichtbar ist immer nur eine
 		const lods = ( geo === mid ? [ mid, mid, low ] : [ geo, mid, low ] ).map( ( g, l, all ) => {
@@ -133,10 +135,10 @@ function addTrees() {
 	fm.colorNode = mix( vec3( 0.028, 0.045, 0.038 ), vec3( 0.62, 0.66, 0.74 ), smoothstep( 0.45, 0.9, sn.mul( 0.55 ).add( speck.mul( 0.55 ) ) ) );
 	fm.receivedShadowNode = Fn( () => float( 0 ) ); fm.emissiveNode = fm.colorNode.mul( farGlow( normalize( normalWorld ), vis ) );
 	const list = [], visA = [];
-	for ( let i = 0; i < 60000 && list.length < ( MOBILE ? 5500 : 9000 ); i ++ ) {
-		const s = lerp( - 250, 3300, Math.pow( R(), 0.85 ) ), wide = s > 1100 ? 2400 : 1500, x = centerX( s ) + ( R() * 2 - 1 ) * wide, u = Math.abs( x - centerX( s ) );
-		if ( u < 118 && s < 790 ) continue;
-		if ( u < 22 && s < 900 ) continue;
+	for ( let i = 0; i < 75000 && list.length < ( MOBILE ? 6500 : 11000 ); i ++ ) {
+		const s = lerp( - 250, 3300 + DL, Math.pow( R(), 0.85 ) ), wide = s > 1100 + DL ? 2400 : 1500, x = centerX( s ) + ( R() * 2 - 1 ) * wide, u = Math.abs( x - centerX( s ) );
+		if ( u < 118 && s < S1 + 10 ) continue;
+		if ( u < 22 && s < 900 + DL ) continue;
 		const y = farHeight( x, s ), dens = forestAt( x, s );
 		const e = 14, sl = Math.hypot( farHeight( x + e, s ) - farHeight( x - e, s ), farHeight( x, s + e ) - farHeight( x, s - e ) ) / ( 2 * e );
 		if ( sl > 1.05 || R() > dens ) continue;
@@ -171,7 +173,12 @@ function addRocks() {
 			const cluster = [ 120, 285, 345, 540, 610 ][ R() * 5 | 0 ], s = cluster + ( R() - 0.5 ) * 34, side = cluster === 345 || R() < 0.6 ? - 1 : 1, x = centerX( s ) + side * ( halfWidth( s ) + 5 + R() * 14 ), r = 0.8 + R() * R() * 4.2;
 			list.push( new THREE.Matrix4().compose( ( addObstacle( x, s, r * 0.95 ), new THREE.Vector3( x, groundHeight( x, s ) + r * 0.12, - s ) ), new THREE.Quaternion().setFromEuler( new THREE.Euler( R() * 0.5, R() * TAU, R() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
 		}
-		const im = new THREE.InstancedMesh( g, mat, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im );
+		// Felsen der unteren Haelfte, in der Klamm und auf der Piste (eigener Zufall, damit oben alles bleibt, wie es war)
+		const Q = makeRandom( 50 + v ), low = [], rock = ( x, s, r, sink = 0.12 ) => low.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) + r * sink, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( Q() * 0.5, Q() * TAU, Q() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
+		for ( let i = 0; i < 20; i ++ ) { const s = [ 830, 1045, 1180, 1345, 1400 ][ Q() * 5 | 0 ] + ( Q() - 0.5 ) * 30, x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + 6 + Q() * 14 ), r = 0.8 + Q() * Q() * 4; addObstacle( x, s, r * 0.95 ); rock( x, s, r ); }
+		for ( let i = 0; i < 22; i ++ ) { const s = lerp( 866, 1006, Q() ), x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + ( i % 3 ? 2.9 + Q() * 0.7 : 9 + Q() * 5 ) ); rock( x, s, 0.7 + Q() * ( i % 3 ? 0.7 : 1.8 ), - 0.25 ); }
+		HAZARDS.filter( h => h.r ).forEach( ( h, i ) => { if ( i === v ) rock( centerX( h.s ) + h.u, h.s, h.r, 0.2 ); } );
+		for ( const part of [ list, low ] ) { const im = new THREE.InstancedMesh( g, mat, part.length ); part.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im ); }
 	}
 }
 
@@ -200,24 +207,43 @@ function addNets() {
 	const pm = new THREE.MeshStandardNodeMaterial( { roughness: 0.45 } ); pm.colorNode = mix( vec3( 0.90, 0.28, 0.04 ), vec3( 0.9 ), step( 0.86, positionGeometry.y ) );
 	const im = new THREE.InstancedMesh( pg, pm, poles.length ); poles.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add( im );
 	// Randstangen
-	const edge = []; for ( let s = 0; s < 700; s += 14 ) for ( const sd of [ - 1, 1 ] ) { const x = centerX( s ) + sd * ( halfWidth( s ) - 0.4 ); edge.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) - 0.1, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( ( R() - 0.5 ) * 0.1, 0, ( R() - 0.5 ) * 0.1 ) ), new THREE.Vector3( 0.7, 1.35, 0.7 ) ) ); }
+	const edge = []; for ( let s = 0; s < 1590; s += 14 ) for ( const sd of [ - 1, 1 ] ) { const x = centerX( s ) + sd * ( halfWidth( s ) - 0.4 ); edge.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) - 0.1, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( ( R() - 0.5 ) * 0.1, 0, ( R() - 0.5 ) * 0.1 ) ), new THREE.Vector3( 0.7, 1.35, 0.7 ) ) ); }
 	const ie = new THREE.InstancedMesh( pg, pm, edge.length ); edge.forEach( ( M, i ) => ie.setMatrixAt( i, M ) ); ie.castShadow = ie.receiveShadow = true; ie.frustumCulled = false; scene.add( ie );
 }
 function addGates( list ) {
 	const pole = new THREE.CylinderGeometry( 0.016, 0.016, 1.9, 8 ); pole.translate( 0, 0.9, 0 );
 	const cloth = new THREE.PlaneGeometry( 0.78, 0.52, 10, 6 ), cp = cloth.attributes.position; for ( let i = 0; i < cp.count; i ++ ) cp.setZ( i, Math.sin( cp.getX( i ) * 9 + cp.getY( i ) * 3 ) * 0.022 ); cloth.computeVertexNormals();
-	list.forEach( ( { s, u, side }, i ) => {
-		const c = i % 2 ? vec3( 0.03, 0.11, 0.55 ) : vec3( 0.78, 0.03, 0.03 ), m = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); m.colorNode = c; m.emissiveNode = c.mul( 0.22 );
-		const x = centerX( s ) + u, grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
+	const mats = [ vec3( 0.78, 0.03, 0.03 ), vec3( 0.03, 0.11, 0.55 ) ].map( c => { const m = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); m.colorNode = c; m.emissiveNode = c.mul( 0.22 ); return m; } );
+	list.forEach( ( { s, u, side, w }, i ) => { for ( const at of [ u, u + side * w ] ) {
+		const m = mats[ i % 2 ], x = centerX( s ) + at, grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
 		for ( const dx of [ - 0.42, 0.42 ] ) { const p = new THREE.Mesh( pole, m ); p.position.x = dx; p.rotation.z = side * 0.03; p.castShadow = p.receiveShadow = true; grp.add( p ); }
 		const f = new THREE.Mesh( cloth, m ); f.position.y = 1.42; f.castShadow = f.receiveShadow = true; grp.add( f ); scene.add( grp );
-	} );
+	} } );
 	// Orange Faehnchen saeumen jede Schanze, nur zur Orientierung
 	const fm = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); fm.colorNode = vec3( 0.95, 0.24, 0.02 ); fm.emissiveNode = vec3( 0.30, 0.07, 0.005 );
 	for ( const k of KICKERS ) for ( const sd of [ - 1, 1 ] ) for ( let i = 0; i < 3; i ++ ) {
 		const s = k.s - i * k.len * 0.45, x = centerX( s ) + k.u + sd * ( k.w + 1.5 ), grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
 		const p = new THREE.Mesh( pole, fm ), f = new THREE.Mesh( cloth, fm ); p.scale.y = i ? 1 : 1.35; f.position.set( sd * 0.39, i ? 1.5 : 2.15, 0 ); for ( const o of [ p, f ] ) { o.castShadow = o.receiveShadow = true; grp.add( o ); } scene.add( grp );
 	}
+	// Gleiche Faehnchen warnen bergauf vor jedem Hindernis
+	for ( const h of HAZARDS ) for ( const sd of [ - 1, 1 ] ) {
+		const s = h.s - 9, x = centerX( s ) + h.u + sd * ( ( h.r ?? 1 ) * 0.5 + 0.2 ), grp = new THREE.Group(), p = new THREE.Mesh( pole, fm ), f = new THREE.Mesh( cloth, fm ); grp.position.set( x, groundHeight( x, s ) - 0.08, - s ); grp.rotation.z = - sd * 0.25; f.position.set( sd * 0.39, 1.5, 0 ); for ( const o of [ p, f ] ) { o.castShadow = o.receiveShadow = true; grp.add( o ); } scene.add( grp );
+	}
+}
+
+// ---------- Start- und Zielbogen ----------
+function addArches() {
+	const arch = ( s, half, high, bar, color, text, sub ) => {
+		const W = half * 2, [ c, g ] = canvas( 2048, Math.round( 2048 * bar / W ) ), H = c.height; g.fillStyle = color; g.fillRect( 0, 0, 2048, H ); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+		const line = ( t, x, size ) => { g.font = `900 ${ size }px "Avenir Next", "Arial Black", Arial, sans-serif`; g.fillText( t, x, H * 0.53 ); }; line( text, 1024, H * 0.74 ); for ( const x of [ 400, 1648 ] ) line( sub, x, H * 0.36 );
+		for ( let i = 0; i < 2048 / H * 4; i ++ ) for ( const r of [ 0, 1 ] ) { g.fillStyle = ( i + r ) % 2 ? '#fff' : '#111'; if ( i < 4 || i > 2048 / H * 4 - 5 ) for ( let q = 0; q < 2; q ++ ) g.fillRect( i * H / 4, ( r + q * 2 ) * H / 4, H / 4 + 1, H / 4 + 1 ); }
+		const tex = new THREE.CanvasTexture( c ); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+		const face = new THREE.MeshStandardNodeMaterial( { roughness: 0.6 } ); face.colorNode = texture( tex ).rgb; face.emissiveNode = texture( tex ).rgb.mul( 0.16 ); const body = new THREE.MeshStandardNodeMaterial( { color, roughness: 0.6 } );
+		const cx = centerX( s ), grp = new THREE.Group(), base = Math.max( ...[ - half, 0, half ].map( u => groundHeight( cx + u, s ) ) ); grp.position.set( cx, base, - s ); grp.rotation.y = - Math.atan( ( centerX( s + 3 ) - centerX( s - 3 ) ) / 6 );
+		const put = ( geo, m, x, y ) => { const e = new THREE.Mesh( geo, m ); e.position.set( x, y, 0 ); e.castShadow = e.receiveShadow = true; grp.add( e ); };
+		put( new THREE.BoxGeometry( W, bar, 0.5 ), [ body, body, body, body, face, face ], 0, high + bar / 2 ); for ( const sd of [ - 1, 1 ] ) put( new THREE.CylinderGeometry( 0.3, 0.36, high + bar + 2, 14 ), body, sd * half, ( high + bar - 2 ) / 2 + 0.05 ); scene.add( grp );
+	};
+	arch( RUN0 + 13, 6.5, 4, 1.2, '#b3121c', 'STEILKLAMM', '' ); arch( RUN1, halfWidth( RUN1 ) + 0.6, 6, 2.2, '#b3121c', 'ZIEL', 'STEILKLAMM' );
 }
 
 // ---------- Holzhuetten am Pistenrand ----------

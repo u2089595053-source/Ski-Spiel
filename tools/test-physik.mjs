@@ -2,17 +2,25 @@
 import { readFileSync as r, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url';
 const src = f => r( new URL( '../src/' + f, import.meta.url ), 'utf8' ), a = src( '00-basis.js' ), three = pathToFileURL( ( process.env.THREE_DIR ?? 'node_modules/three' ) + '/build/three.core.js' ).href;
 const f = mkdtempSync( tmpdir() + '/phys-' ) + '/p.mjs';
-writeFileSync( f, `import * as THREE from '${ three }';\n` + a.slice( a.indexOf( 'const SUN =' ), a.indexOf( '// ---------- Kachelbare Rauschtextur' ) ).replace( /const MOBILE.*/, '' ) + src( '10-gelaende.js' ) + src( '45-physik.js' ) + '\nexport { newRun, physicsStep, botInput, BOT, speedOf, gates, groundHeight, centerX, halfWidth, addObstacle, STEP, KICKERS, PHYS, wrapAngle };' );
+writeFileSync( f, `import * as THREE from '${ three }';\n` + a.slice( a.indexOf( 'const SUN =' ), a.indexOf( '// ---------- Kachelbare Rauschtextur' ) ).replace( /const MOBILE.*/, '' ) + src( '10-gelaende.js' ) + src( '45-physik.js' ) + src( '47-rennen.js' ) + '\nexport { newRace, raceStep, totalTime, clock, finishInput, gateOk, HAZARDS, RUN1, carveEnv, newRun, physicsStep, botInput, BOT, speedOf, gates, groundHeight, centerX, halfWidth, addObstacle, STEP, KICKERS, PHYS, wrapAngle };' );
 const P = await import( pathToFileURL( f ).href ); let bad = 0;
 const ok = ( name, c, info = '' ) => { if ( ! c ) bad ++; console.log( c ? 'ok    ' : 'FEHLER', name, info ); };
 const run = ( p, fn, T, each ) => { for ( let i = 0; i < T / P.STEP; i ++ ) { P.physicsStep( p, { steer: 0, tuck: false, jump: false, ...fn( p, i * P.STEP ) } ); if ( each ) each( p ); } return p; };
 const kmh = p => P.speedOf( p ) * 3.6, log = [];
 
-{ // Testfahrer faehrt die ganze Strecke
-	const p = P.newRun(), g = P.gates.map( q => ( { ...q, du: null } ) ); let top = 0, air = 0, n = 0, finite = true, maxImp = 0; const ev = {}; let hops = 0, was = false;
-	while ( p.s < 650 && n ++ < 120 * 90 ) { const s0 = p.s; P.physicsStep( p, P.botInput( p ) ); top = Math.max( top, kmh( p ) ); maxImp = Math.max( maxImp, p.impact ); if ( p.air ) air += P.STEP; if ( p.air && ! was ) hops ++; was = p.air; for ( const e of p.events ) ev[ e ] = ( ev[ e ] || 0 ) + 1; p.events.length = 0; finite &&= Number.isFinite( p.x + p.y + p.s ); for ( const q of g ) if ( s0 < q.s && p.s >= q.s ) q.du = ( p.x - P.centerX( p.s ) - q.u ) * q.side; }
-	ok( 'Strecke schaffbar', p.s >= 650 && finite, `${ p.t.toFixed( 1 ) } s, Spitze ${ top.toFixed( 0 ) } km/h, Luft ${ air.toFixed( 1 ) } s in ${ hops } Spruengen, haerteste Landung ${ maxImp.toFixed( 1 ) }, ${ JSON.stringify( ev ) }` );
-	ok( 'Testfahrer umfaehrt alle Tore aussen', g.every( q => q.du > 0 && q.du < 9 ), g.map( q => q.du?.toFixed( 1 ) ).join( ' ' ) ); ok( 'kein Sturz', ! ev.crash ); ok( 'beide Schanzen heben ab', hops >= 2 && air > 1.2 );
+{ // Testfahrer faehrt das ganze Rennen
+	const p = P.newRun( undefined, 5 ), r = P.newRace(), ev = {}, us = []; let top = 0, air = 0, n = 0, finite = true, maxImp = 0, hops = 0, was = false; const kick = P.KICKERS.map( () => 0 );
+	while ( r.phase === 'lauf' && n ++ < 120 * 120 ) { const s0 = p.s, x0 = p.x; P.physicsStep( p, P.botInput( p ) ); P.raceStep( r, p, s0, x0 ); top = Math.max( top, kmh( p ) ); maxImp = Math.max( maxImp, p.impact ); if ( p.air ) { air += P.STEP; P.KICKERS.forEach( ( k, i ) => { if ( p.s > k.s && p.s < k.s + 40 ) kick[ i ] += P.STEP; } ); } if ( p.air && ! was ) hops ++; was = p.air; for ( const e of p.events ) { ev[ e ] = ( ev[ e ] || 0 ) + 1; if ( e === 'crash' ) console.log( '       Sturz bei', p.s.toFixed( 0 ), p.crashWhy ); } p.events.length = 0; for ( const e of r.events ) if ( e.type !== 'ziel' ) { const g = P.gates[ e.i ]; us.push( ( ( e.u - g.u ) * g.side ).toFixed( 1 ) ); } r.events.length = 0; finite &&= Number.isFinite( p.x + p.y + p.s ); }
+	ok( 'Rennen bis ins Ziel', r.phase === 'ziel' && finite, `${ P.clock( r.time ) }, Spitze ${ top.toFixed( 0 ) } km/h, haerteste Landung ${ maxImp.toFixed( 1 ) }, ${ JSON.stringify( ev ) }` );
+	ok( 'Fahrzeit etwa 60 s', r.time > 50 && r.time < 70 ); ok( 'Testfahrer trifft alle Tore', r.missed === 0 && r.passed === P.gates.length, us.join( ' ' ) ); ok( 'kein Sturz', ! ev.crash ); ok( 'alle Schanzen heben ab', kick.every( k => k > 0.35 ), kick.map( k => k.toFixed( 1 ) + ' s' ).join( ', ' ) );
+	const s1 = p.s; for ( let i = 0; i < 120 * 9; i ++ ) P.physicsStep( p, P.finishInput( r, p ) ); ok( 'haelt im Auslauf an', P.speedOf( p ) === 0 && p.s < 1592 && ! p.crash, `nach ${ ( p.s - s1 ).toFixed( 0 ) } m` );
+}
+{ // Torwertung an beiden Raendern
+	const g = P.gates[ 0 ]; const t = [ - 0.5, 0.2, g.w - 0.2, g.w + 0.6 ].map( d => P.gateOk( g, g.u + d * g.side ) ); ok( 'Tor nur zwischen den Fahnen', t.join() === 'false,true,true,false' );
+	const r = P.newRace(), p = P.newRun( 20, 20 ); while ( p.s < 140 ) { const s0 = p.s, x0 = p.x; P.physicsStep( p, { steer: 0, tuck: false, jump: false } ); P.raceStep( r, p, s0, x0 ); } ok( 'geradeaus verpasst die Tore, +3 s je Tor', r.missed === 3 && Math.abs( P.totalTime( r ) - r.time - 9 ) < 1e-9, r.missed + ' verpasst' ); ok( 'Zeitanzeige', P.clock( 61.239 ) === '1:01,23' && P.clock( 9.05 ) === '0:09,05' );
+}
+for ( const h of P.HAZARDS ) { // Frontal auf jedes Hindernis: genau ein Sturz, dann daran vorbei
+	const p = P.newRun( h.s - 25, 16 ); p.x = P.centerX( p.s ) + h.u; let n = 0; for ( let i = 0; i < 120 * 9 && p.s < h.s + 25; i ++ ) { const aim = P.centerX( h.s ) + h.u - p.x, before = n === 0; P.physicsStep( p, { steer: before ? Math.max( - 1, Math.min( 1, ( Math.atan2( aim, h.s - p.s ) - Math.atan2( p.vx, p.vs ) ) * 6 ) ) : 0, tuck: false, jump: false } ); for ( const e of p.events ) if ( e === 'crash' ) n ++; p.events.length = 0; } ok( `Hindernis bei ${ h.s }`, n === 1 && p.s > h.s + 20, `${ n } Sturz, s=${ p.s.toFixed( 0 ) }` );
 }
 { const t = [ false, true ].map( tuck => kmh( run( P.newRun( 120, 15 ), () => ( { tuck } ), 4 ) ) ); ok( 'Hocke ist schneller', t[ 1 ] > t[ 0 ] + 4, t.map( v => v.toFixed( 0 ) ).join( ' -> ' ) ); }
 { const t = [ false, true ].map( tuck => { const p = P.newRun( 120, 20 ); run( p, () => ( { tuck, steer: 1 } ), 0.8 ); return p.yaw; } ); ok( 'Hocke lenkt traeger', t[ 1 ] < t[ 0 ] * 0.6, t.map( v => v.toFixed( 2 ) ).join( ' -> ' ) ); }

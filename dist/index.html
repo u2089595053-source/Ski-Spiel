@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Abendfahrt</title>
-<meta name="claude:search" content="Fahrbarer Prototyp eines 3D-Skirennspiels: Man carvt selbst einen steilen, verschneiten Hang in der Abendsonne hinunter, mit Schanzen, Tannen, Fangnetzen und Bergen. Steuerung per Touch-Tasten oder Tastatur, mit Hocke, Sprung und Stürzen.">
+<meta name="claude:search" content="3D-Skirennen gegen die Uhr auf der Strecke Steilklamm: rote und blaue Tore, Schanzen, Hindernisse, eine enge Felsklamm und Ziel in der Abendsonne. Steuerung per Touch-Tasten oder Tastatur.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>
 :root { color-scheme: dark; }
@@ -18,6 +18,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2440; col
 .ready #load { opacity: 0; }
 #hud { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); text-align: right; pointer-events: none; text-shadow: 0 1px 8px #0b1330aa; }
 #hud b { display: block; font-size: 44px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+#race { position: fixed; left: 50%; transform: translateX(-50%); top: max(14px, env(safe-area-inset-top)); text-align: center; pointer-events: none; text-shadow: 0 1px 8px #0b1330aa; white-space: pre; }
+#time { font-size: 38px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+#missed { font-weight: 600; min-height: 1.3em; } #missed.hot { display: inline-block; margin-top: 4px; padding: 3px 14px; border-radius: 99px; background: #c3271b; font-size: 17px; font-weight: 700; text-shadow: none; }
+#count { position: fixed; left: 0; right: 0; top: 20%; text-align: center; font-size: clamp(90px, 26vmin, 190px); line-height: 1; font-weight: 800; pointer-events: none; text-shadow: 0 3px 24px #0b133088; }
+.panel { position: fixed; inset: 0; display: none; place-content: safe center; justify-items: center; gap: 12px; padding: 16px; text-align: center; overflow-y: auto; background: linear-gradient(#14204a55, #14204a99); text-shadow: 0 1px 10px #0b1330; }
+.panel h2 { margin: 0; font-size: clamp(38px, 9vmin, 68px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; } .panel p { margin: 0; max-width: 34em; } .panel p:empty { display: none; }
+.panel button { min-height: 56px; min-width: 220px; padding: 0 28px; background: #ff7a1a; color: #1c0f02; font-size: 19px; font-weight: 700; }
+#begin { place-content: space-between center; padding: max(26px, env(safe-area-inset-top)) 16px max(30px, env(safe-area-inset-bottom)); background: linear-gradient(#14204acc, #14204a99 34%, #14204a00 60%); } #begin > div { display: grid; gap: 10px; justify-items: center; } #begin button { justify-self: center; }
+@media (min-height: 600px) { #begin { padding-top: 11vh; padding-bottom: 12vh; } }
+[data-phase=bereit] #begin, .done #finish { display: grid; }
+#finish dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 26px; text-align: left; font-size: 17px; } #finish dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } #newBest { font-weight: 700; }
+#fps span { display: none; } .paused #fps span { display: inline; }
 #fps { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); font-size: 13px; pointer-events: none; text-shadow: 0 1px 6px #0b1330; font-variant-numeric: tabular-nums; }
 button { border: 0; border-radius: 10px; background: #101a38b8; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 3px solid #ffb27a; outline-offset: 2px; }
@@ -36,8 +48,6 @@ svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 3; stroke-line
 .key .ico { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #14224b99); transition: stroke .1s; }
 .key.on .press { opacity: .95; } .key.on .ico { stroke: #16244e; filter: none; } .key.on .rim { stroke-opacity: 1; }
 body:not(.touch) #padStyle { display: none; }
-#hint { position: fixed; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; font-size: 19px; font-weight: 600; text-shadow: 0 1px 10px #0b1330; transition: opacity .6s; padding: 0 20px; }
-#hint.gone, .paused #hint, .bench #hint { opacity: 0; }
 .touch .keys, body:not(.touch) .fingers { display: none; }
 #menu { z-index: 2; position: fixed; inset: 0; display: none; place-content: center; justify-items: stretch; gap: 10px; pointer-events: none; padding: 20px; }
 .paused #menu { display: grid; }
@@ -58,7 +68,8 @@ body:not(.touch) #padStyle { display: none; }
 	#menu :is(p, pre) { grid-column: 1 / -1; }
 	#result { font-size: 11px; line-height: 1.35; padding: 8px 12px; columns: 2; }
 }
-body:not(.ready) :is(#hud, #pad, #fps, #pause, #hint) { visibility: hidden; }
+[data-phase=bereit] :is(#race, #hud, #pad, #pause), [data-phase=ziel] :is(#pad, #pause, #hud), .done #race, :is(.paused, .bench) :is(#race, #count, .panel) { display: none; }
+body:not(.ready) :is(#hud, #pad, #fps, #pause, #race, #count, .panel) { visibility: hidden; }
 </style>
 <script type="importmap">{ "imports": {
 	"three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
@@ -73,7 +84,10 @@ body:not(.ready) :is(#hud, #pad, #fps, #pause, #hint) { visibility: hidden; }
 <div id="hud"><b id="speed">0</b>km/h</div>
 <div id="fps"></div>
 <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-<div id="hint"><span class="fingers">Unten halten: links und rechts carven<br>Bogen darüber: links Hocke, rechts Sprung</span><span class="keys">Pfeile oder A/D: Carven · S: Hocke · Leertaste: Sprung · R: Neustart · Esc: Pause</span></div>
+<div id="race"><div id="time">0:00,00</div><div id="missed"></div></div>
+<div id="count"></div>
+<div id="begin" class="panel"><div><h2>Steilklamm</h2><p>Fahre zwischen den zwei gleichfarbigen Fahnen durch. Jedes verpasste Tor kostet 3 Sekunden.</p><p><span class="fingers">Unten halten: links und rechts carven<br>Bogen darüber: links Hocke, rechts Sprung</span><span class="keys">Pfeile oder A/D: Carven · S: Hocke · Leertaste: Sprung · R: Neustart · Esc: Pause</span></p><p id="bestStart"></p></div><button id="go">Start</button></div>
+<div id="finish" class="panel"><p>Im Ziel</p><h2 id="total"></h2><p id="newBest"></p><dl><dt>Fahrzeit</dt><dd id="rDrive"></dd><dt>Tore getroffen</dt><dd id="rGates"></dd><dt>Strafe</dt><dd id="rPen"></dd><dt>Bestzeit</dt><dd id="rBest"></dd></dl><button id="again">Nochmal fahren</button></div>
 <div id="benchNow"></div>
 <div id="pad"></div>
 <div id="menu"><button id="resume">Weiterfahren</button><button id="restart">Neustart</button><button id="outfit">Outfit: Blau</button><button id="padStyle">Tasten: Schwebend</button><button id="bench">Leistungstest (25 s)</button><p>In der Pause: ziehen dreht die Kamera, zwei Finger zoomen</p><pre id="result"></pre></div>
@@ -87,7 +101,7 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, float, vec2, vec3, vec4, uniform, attribute, varying, texture, uv, mix, step, clamp,
 	dot, normalize, length, max, min, abs, pow, exp, sin, cos, fract, floor, sqrt, sign, select,
-	positionWorld, positionGeometry, positionLocal, normalWorld, normalGeometry, cameraPosition, cameraViewMatrix,
+	positionWorld, positionGeometry, positionLocal, normalWorld, normalWorldGeometry, normalGeometry, cameraPosition, cameraViewMatrix,
 	cameraProjectionMatrix, pass, screenUV, renderOutput, frontFacing, getViewPosition,
 	getScreenPositionFromClip, fwidth, log2, atan, asin, fog, mrt, output, rtt
 } from 'three/tsl';
@@ -181,31 +195,38 @@ const unsqueeze = c => c.div( max( c.r, max( c.g, c.b ) ).min( 0.985 ).oneMinus(
 
 // ===== 10-gelaende.js =====
 // ---------- Streckenverlauf. s = Meter bergab (Welt-z = -s), u = seitlicher Abstand zur Mittellinie ----------
-const S0 = - 70, S1 = 780, RUN0 = 15, RUN1 = 650;
-const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 );
+const S0 = - 70, S1 = 1640, RUN0 = 15, RUN1 = 1500;
+const DL = 900; // um so viel rueckt die ferne Landschaft talwaerts
+const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
 const profile = ( () => {
-	const n = 6200, off = 900, t = new Float32Array( n ); let y = 0;
+	const n = 7200, off = 900, t = new Float32Array( n ); let y = 0;
 	const sl = s => {
-		if ( s < 900 ) return slopeAt( s );
+		if ( s < 900 + DL ) return slopeAt( s );
 		// Talboden, dann Gegenhang
-		return lerp( 0.43, 0.02, sstep( 1000, 1500, s ) ) - 0.28 * sstep( 1900, 2500, s ) * ( 1 - sstep( 3900, 4500, s ) );
+		return lerp( 0.43, 0.02, sstep( 1000, 1500, s - DL ) ) - 0.28 * sstep( 1900, 2500, s - DL ) * ( 1 - sstep( 3900, 4500, s - DL ) );
 	};
 	for ( let i = 0; i < n; i ++ ) { t[ i ] = y; y -= sl( i - off ); }
 	const ref = t[ off ]; for ( let i = 0; i < n; i ++ ) t[ i ] -= ref;
 	return s => { const f = clampN( s + off, 0, n - 2 ), i = Math.floor( f ); return t[ i ] + ( t[ i + 1 ] - t[ i ] ) * ( f - i ); };
 } )();
-const centerX = s => { const c = clampN( s, - 200, 1100 ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
-const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 );
+const centerX = s => { const c = clampN( s, - 200, 1100 + DL ); return 17 * Math.sin( c * TAU / 520 ) + 2.5 * Math.sin( c * TAU / 230 + 1 ); };
+// Klamm: enge Felsschlucht
+const GORGE = [ 850, 890, 980, 1020 ], gorge = s => sstep( GORGE[ 0 ], GORGE[ 1 ], s ) * ( 1 - sstep( GORGE[ 2 ], GORGE[ 3 ], s ) );
+const halfWidth = s => 15 + 3 * Math.sin( s * 0.021 ) * ( 1 - gorge( s ) ) - 5.5 * gorge( s );
 
 // Schanzen: Kante bei s, Rampe davor
-const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 } ];
+const KICKERS = [ { s: 286, u: 0, w: 5, h: 1.30, len: 12 }, { s: 402, u: 2, w: 5, h: 1.05, len: 11 }, { s: 800, u: 0, w: 5.5, h: 1.15, len: 12 }, { s: 1425, u: 0, w: 6, h: 1.25, len: 13 } ];
 function kickerHeight( u, s ) {
 	let y = 0;
 	for ( const k of KICKERS ) { const d = s - k.s; if ( d < - k.len || d > 1.5 ) continue; y += k.h * ( d <= 0 ? Math.pow( 1 + d / k.len, 1.7 ) : 1 - d / 1.5 ) * sstep( k.w + 1.2, k.w - 0.4, Math.abs( u - k.u ) ); }
 	return y;
 }
 // Fangnetze: [von, bis, Seite, Abstand zum Pistenrand]
-const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ] ];
+const NETS = [ [ 20, 98, - 1, 1.6 ], [ 150, 232, 1, 1.6 ], [ 262, 318, - 1, 1.5 ], [ 352, 404, - 1, 1.6 ], [ 470, 560, 1, 1.6 ], [ 566, 660, - 1, 1.5 ], [ 676, 772, 1, 1.6 ], [ 770, 846, - 1, 1.6 ], [ 1030, 1120, - 1, 1.6 ], [ 1124, 1232, 1, 1.6 ], [ 1240, 1348, - 1, 1.6 ], [ 1370, 1496, 1, 1.6 ], [ 1404, 1496, - 1, 1.6 ], [ 1502, 1592, 1, 1.6 ], [ 1502, 1592, - 1, 1.6 ] ];
+// Felswaende der Klamm halten wie ein Netz, sind aber hart
+const WALLS = [ [ 862, 1008, - 1, 1.9 ], [ 862, 1008, 1, 1.9 ] ];
+// Hindernisse auf der Piste (nur auf dieser Strecke)
+const HAZARDS = [ { s: 690, u: - 1.5, r: 2.3 }, { s: 727, u: - 6.5, h: 6.2 }, { s: 731, u: - 4.2, h: 4.6 }, { s: 736, u: 7.2, h: 5.6 }, { s: 1330, u: 3.2, r: 2.1 }, { s: 1366, u: - 5.5, r: 1.9 }, { s: 1372, u: 7, h: 5.8 } ];
 // Hindernisse, nach s in 4-m-Faechern abgelegt
 const obstacles = new Map(), addObstacle = ( x, s, r ) => { const k = Math.floor( s / 4 ); if ( ! obstacles.has( k ) ) obstacles.set( k, [] ); obstacles.get( k ).push( { x, s, r } ); };
 
@@ -218,8 +239,9 @@ function terrainHeight( x, s, fine = true ) {
 	y += ( vnoise( x * 0.055 + 40, s * 0.045 ) - 0.5 ) * ( 0.9 + 3.2 * out );
 	if ( fine ) y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out );
 	y += bump( a, 2.6, 2.1 ) * 0.75; // Schneewall am Pistenrand
+	const g = gorge( s ); if ( g > 0 && a > 0 ) y += g * ( 12 * sstep( 1.2, 8, a ) + 5 * sstep( 2, 7, a ) * vnoise( x * 0.16, s * 0.13 + 3 ) + 2.6 * sstep( 1.6, 4, a ) * ( vnoise( x * 0.05 + 7, s * 0.37 ) - 0.5 ) ) * ( 1 - sstep( 30, 75, a ) );
 	if ( a > 0 ) {
-		const near = 1 - sstep( 900, 1500, s );
+		const near = 1 - sstep( 900, 1500, s - DL );
 		if ( u < 0 ) {
 			y += ( 0.30 * a * sstep( 0, 22, a ) + 0.40 * Math.max( 0, a - 70 ) ) * ( a < 1400 ? 1 : 1400 / a ) * lerp( 0.55, 1, near );
 		} else {
@@ -231,7 +253,7 @@ function terrainHeight( x, s, fine = true ) {
 			y += m * ( ridged( x * 0.00125 + 3, s * 0.00125, 6 ) - 0.42 ) * 430;
 		}
 	}
-	if ( s > 1700 ) y += sstep( 1900, 3400, s ) * ( ridged( x * 0.00085 + 8.3, s * 0.00085 + 1.7, 6 ) - 0.36 ) * 900;
+	if ( s > 1700 + DL ) y += sstep( 1900, 3400, s - DL ) * ( ridged( x * 0.00085 + 8.3, ( s - DL ) * 0.00085 + 1.7, 6 ) - 0.36 ) * 900;
 	return y;
 }
 
@@ -278,7 +300,7 @@ const nearS = []; for ( let s = S0; s <= S1; s += 1 ) nearS.push( s );
 const nearGrid = buildGrid( nearU, nearS, true );
 
 const farX = axis( 200, 26, 1.035, 4200 );
-const farS = []; for ( let s = - 500, d = 26; s < 5000; s += d ) { farS.push( s ); if ( s > 1000 ) d = Math.min( 42, d * 1.02 ); }
+const farS = []; for ( let s = - 500, d = 26; s < 5000 + DL; s += d ) { farS.push( s ); if ( s > 1000 + DL ) d = Math.min( 42, d * 1.02 ); }
 const farGrid = buildGrid( farX, farS, false );
 function lookup( arr, v ) { let a = 0, b = arr.length - 1; while ( b - a > 1 ) { const m = a + b >> 1; if ( arr[ m ] <= v ) a = m; else b = m; } return a + clampN( ( v - arr[ a ] ) / ( arr[ b ] - arr[ a ] ), 0, 1 ); }
 function farHeight( x, s ) {
@@ -286,6 +308,7 @@ function farHeight( x, s ) {
 	const y = k => p[ k * 3 + 1 ];
 	return lerp( lerp( y( j * n + i ), y( j * n + i + 1 ), a ), lerp( y( j * n + n + i ), y( j * n + n + i + 1 ), a ), b );
 }
+const drop = s => profile( clampN( s, 0, DL ) ); // Hoehenverlust der laengeren Piste
 // Strahl zur Sonne: liegt ein Berg davor?
 function sunVisible( x, y, s ) {
 	let v = 1;
@@ -293,15 +316,15 @@ function sunVisible( x, y, s ) {
 		const h = farHeight( x + SUN_FAR.x * t, s - SUN_FAR.z * t ), c = ( y + SUN_FAR.y * t + 6 - h ) / t; v = Math.min( v, clampN( 0.5 + c * 26, 0, 1 ) );
 		if ( v <= 0 ) return 0;
 	}
-	return v * sstep( - 560, - 120, y );
+	return v * sstep( - 560, - 120, y - drop( s ) );
 }
-const forestAt = ( x, s ) => sstep( 0.36, 0.60, fbm( x * 0.006 + 20, s * 0.006, 3 ) ) * ( 1 - sstep( 90, 260, farHeight( x, s ) + 120 - vnoise( x * 0.004, s * 0.004 ) * 160 ) );
+const forestAt = ( x, s ) => sstep( 0.36, 0.60, fbm( x * 0.006 + 20, s * 0.006, 3 ) ) * ( 1 - sstep( 90, 260, farHeight( x, s ) - drop( s ) + 120 - vnoise( x * 0.004, s * 0.004 ) * 160 ) );
 for ( const g of [ farGrid, nearGrid ] ) {
 	g.sun = new Float32Array( g.nx * g.ns );
 	for ( let k = 0; k < g.sun.length; k ++ ) g.sun[ k ] = g === nearGrid ? 1 : sunVisible( g.pos[ k * 3 ], g.pos[ k * 3 + 1 ], - g.pos[ k * 3 + 2 ] );
 }
 
-farGrid.forest = new Float32Array( farGrid.nx * farGrid.ns ).map( ( _, k ) => { const x = farGrid.pos[ k * 3 ], s = - farGrid.pos[ k * 3 + 2 ]; return Math.abs( x - centerX( s ) ) < 60 && s < 1000 ? 0 : forestAt( x, s ); } );
+farGrid.forest = new Float32Array( farGrid.nx * farGrid.ns ).map( ( _, k ) => { const x = farGrid.pos[ k * 3 ], s = - farGrid.pos[ k * 3 + 2 ]; return Math.abs( x - centerX( s ) ) < 60 && s < 1000 + DL ? 0 : forestAt( x, s ); } );
 
 // Hoehe der sichtbaren Piste (bilinear aus dem feinen Gitter)
 function groundHeight( x, s ) {
@@ -313,6 +336,7 @@ function groundHeight( x, s ) {
 function groundNormal( x, s, e = 0.9 ) {
 	return new THREE.Vector3( groundHeight( x - e, s ) - groundHeight( x + e, s ), 2 * e, - ( groundHeight( x, s - e ) - groundHeight( x, s + e ) ) ).normalize();
 }
+for ( const h of HAZARDS ) addObstacle( centerX( h.s ) + h.u, h.s, h.r ? h.r * 0.95 : 0.5 );
 
 // ===== 20-schnee.js =====
 // ---------- Dynamische Spur-Textur: laeuft als Kachel-Fenster mit dem Fahrer mit ----------
@@ -448,15 +472,17 @@ function makeSnowMaterial() {
 	// Neigung -> Weltnormale. x = quer, y = bergab (-z)
 	const k = surf.w.mul( 0.55 ).oneMinus();
 	const nW = normalize( n0.sub( normalize( vec3( 1, n0.x.div( n0.y ).negate(), 0 ) ).mul( surf.x.mul( k ) ) ).add( normalize( vec3( 0, n0.z.div( n0.y ).negate(), 1 ) ).mul( surf.y.mul( k ) ) ) ).toVar( 'snowN' );
-	m.normalNode = normalize( cameraViewMatrix.mul( vec4( nW, 0 ) ).xyz );
-
 	const tone = N( wp.xz.mul( 0.021 ) ).b, fine = N( vec2( u.mul( 0.9 ), s.mul( 0.03 ) ) ).a;
 	const base = mix( vec3( 0.84, 0.875, 0.93 ), vec3( 0.93, 0.94, 0.955 ), tone.mul( 0.6 ).add( fine.mul( 0.4 ) ) );
 	const iceCol = vec3( 0.50, 0.63, 0.78 );
 	// Dezente Pistenmarkierung (blaue Lebensmittelfarbe im Weltcup)
 	let lips = float( 0 ); for ( const k of KICKERS ) lips = lips.add( smoothstep( 0.50, 0.42, abs( s.sub( k.s - 0.55 ) ) ).add( smoothstep( 0.22, 0.15, abs( abs( u.sub( k.u ) ).sub( k.w - 0.25 ) ) ).mul( step( k.s - k.len, s ) ).mul( step( s, k.s - 0.3 ) ) ).mul( step( abs( u.sub( k.u ) ), k.w ) ) );
 	const mark = smoothstep( 0.16, 0.07, abs( abs( u ).sub( 11.5 ) ).add( N( wp.xz.mul( 0.7 ) ).b.sub( 0.5 ).mul( 0.16 ) ) ).mul( 0.42 ).mul( smoothstep( 0.35, 0.55, N( wp.xz.mul( 0.9 ) ).a ) );
-	m.colorNode = mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) );
+	// Klamm: wo es steil ist, schaut Fels heraus. Dazu rote Ziellinie
+	const rn = N( vec2( s.mul( 0.11 ), wp.y.mul( 0.17 ) ) ), rf = N( vec2( s.mul( 0.5 ), wp.y.mul( 0.9 ) ) ), cliff = smoothstep( 0.86, 0.66, normalWorldGeometry.y.add( rn.b.sub( 0.5 ).mul( 0.5 ) ).add( rf.a.sub( 0.5 ).mul( 0.42 ) ) ).mul( smoothstep( 10.2, 11.4, abs( u ) ) ).mul( smoothstep( GORGE[ 0 ], GORGE[ 1 ], s ) ).mul( smoothstep( GORGE[ 3 ], GORGE[ 2 ], s ) );
+	const rockCol = mix( vec3( 0.035, 0.037, 0.046 ), vec3( 0.24, 0.225, 0.225 ), smoothstep( 0.15, 0.95, rn.a.mul( 0.62 ).add( rf.b.mul( 0.38 ) ) ) ), goal = smoothstep( 0.42, 0.34, abs( s.sub( RUN1 ) ) ).mul( step( abs( u ), halfWidth( RUN1 ) ) ).mul( 0.85 );
+	const bumpy = normalize( nW.add( vec3( rn.r.sub( 0.498 ).add( rf.r.sub( 0.498 ) ), rf.g.sub( 0.498 ), rn.g.sub( 0.498 ) ).mul( cliff.mul( 1.5 ) ) ) ); m.normalNode = normalize( cameraViewMatrix.mul( vec4( bumpy, 0 ) ).xyz );
+	m.colorNode = mix( mix( mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) ), vec3( 0.75, 0.04, 0.03 ), goal ), rockCol, cliff );
 	m.roughnessNode = mix( float( 0.78 ), float( 0.20 ), surf.w );
 	m.aoNode = surf.z.mul( 0.45 ).oneMinus();
 	// Streulicht im Schnee: Licht laeuft ueber die Schattengrenze und schimmert gegen die Sonne
@@ -464,7 +490,7 @@ function makeSnowMaterial() {
 	const through = pow( max( dot( V.negate(), U.sun ), 0 ), 5 );
 	const lit = varying( attribute( 'aSun', 'float' ) );
 	const sss = vec3( 0.36, 0.40, 0.56 ).mul( wrap.mul( 0.34 ) ).add( vec3( 1, 0.66, 0.42 ).mul( through.mul( 0.22 ) ) );
-	m.emissiveNode = sss.add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit );
+	m.emissiveNode = sss.add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() );
 	m.receivedShadowNode = Fn( ( [ sh ] ) => sh.mul( riderShadow() ).mul( lit ) );
 	return m;
 }
@@ -573,7 +599,7 @@ function farSpruceGeometry() {
 }
 
 const isClear = ( x, s, r ) => hutSpots.every( h => Math.hypot( x - h.x, s - h.s ) > r );
-const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
+const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 }, { s: 1566, u: 37 } ].map( h => ( { ...h, x: centerX( h.s ) + h.u } ) );
 
 const treeGroups = []; let farForest = null;
 function updateTreeLod( s ) {
@@ -597,18 +623,20 @@ function addTrees() {
 	const q = new THREE.Quaternion(), E = new THREE.Euler();
 	const mtx = ( x, y, s, h, w ) => new THREE.Matrix4().compose( new THREE.Vector3( x, y, - s ), q.setFromEuler( E.set( ( R() - 0.5 ) * 0.06, R() * TAU, ( R() - 0.5 ) * 0.06 ) ), new THREE.Vector3( h * w, h, h * w ) );
 	const wells = [];
-	for ( let i = 0; i < 5200; i ++ ) {
-		const s = lerp( - 60, 775, R() ), side = R() < 0.56 ? - 1 : 1, a = 3.5 + Math.pow( R(), 1.35 ) * 98, u = side * ( halfWidth( s ) + a ), x = centerX( s ) + u;
+	for ( let i = 0; i < 10500; i ++ ) {
+		const s = i < 5200 ? lerp( - 60, 775, R() ) : lerp( 775, S1 - 5, R() ), side = R() < 0.56 ? - 1 : 1, a = 3.5 + Math.pow( R(), 1.35 ) * 98, u = side * ( halfWidth( s ) + a ), x = centerX( s ) + u;
 		let dens = sstep( 0.36, 0.60, fbm( x * 0.021 + ( side > 0 ? 60 : 0 ), s * 0.017, 2 ) );
 		// rechts Luecken lassen, damit Abendsonne auf die Piste faellt
 		if ( side > 0 ) dens = 0.10 + 0.9 * sstep( 0.30, 0.46, vnoise( s * 0.021, 3.3 ) );
-		if ( R() > dens || ! isClear( x, s, 13 ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
+		if ( R() > dens || ! isClear( x, s, 13 ) || a < 11 * gorge( s ) || ( MOBILE && a > 45 && i % 2 ) ) continue;
 		const min2 = a < 45 ? 3.1 : 3.9;
 		if ( wells.some( w => Math.abs( w[ 1 ] - s ) < min2 && Math.hypot( w[ 0 ] - x, w[ 1 ] - s ) < min2 ) ) continue;
 		wells.push( [ x, s ] ); if ( a < 72 ) addObstacle( x, s, 0.42 );
 		const h = 8 + R() * 11 + ( R() < 0.15 ? - 4 : 0 ), y = groundHeight( x, s ) - 0.35, chunk = Math.floor( ( s + 70 ) / 62 );
 		if ( a < ( MOBILE ? 18 : 30 ) ) { const v = R() * 2 | 0; put( `n${ v }_${ chunk }`, near[ v ], mtx( x, y, s, h, 0.9 + R() * 0.35 ) ); } else put( `m_${ chunk }`, mid, mtx( x, y, s, h, 1 + R() * 0.35 ) );
 	}
+	// Tannen auf der Piste
+	HAZARDS.filter( h => h.h ).forEach( ( h, i ) => { const x = centerX( h.s ) + h.u; put( `h${ i % 2 }_${ h.s > 1000 }`, near[ i % 2 ], mtx( x, groundHeight( x, h.s ) - 0.3, h.s, h.h, 1.25 ) ); } );
 	for ( const { geo, list } of buckets.values() ) {
 		// Jede Gruppe gibt es in bis zu drei Detailstufen, sichtbar ist immer nur eine
 		const lods = ( geo === mid ? [ mid, mid, low ] : [ geo, mid, low ] ).map( ( g, l, all ) => {
@@ -625,10 +653,10 @@ function addTrees() {
 	fm.colorNode = mix( vec3( 0.028, 0.045, 0.038 ), vec3( 0.62, 0.66, 0.74 ), smoothstep( 0.45, 0.9, sn.mul( 0.55 ).add( speck.mul( 0.55 ) ) ) );
 	fm.receivedShadowNode = Fn( () => float( 0 ) ); fm.emissiveNode = fm.colorNode.mul( farGlow( normalize( normalWorld ), vis ) );
 	const list = [], visA = [];
-	for ( let i = 0; i < 60000 && list.length < ( MOBILE ? 5500 : 9000 ); i ++ ) {
-		const s = lerp( - 250, 3300, Math.pow( R(), 0.85 ) ), wide = s > 1100 ? 2400 : 1500, x = centerX( s ) + ( R() * 2 - 1 ) * wide, u = Math.abs( x - centerX( s ) );
-		if ( u < 118 && s < 790 ) continue;
-		if ( u < 22 && s < 900 ) continue;
+	for ( let i = 0; i < 75000 && list.length < ( MOBILE ? 6500 : 11000 ); i ++ ) {
+		const s = lerp( - 250, 3300 + DL, Math.pow( R(), 0.85 ) ), wide = s > 1100 + DL ? 2400 : 1500, x = centerX( s ) + ( R() * 2 - 1 ) * wide, u = Math.abs( x - centerX( s ) );
+		if ( u < 118 && s < S1 + 10 ) continue;
+		if ( u < 22 && s < 900 + DL ) continue;
 		const y = farHeight( x, s ), dens = forestAt( x, s );
 		const e = 14, sl = Math.hypot( farHeight( x + e, s ) - farHeight( x - e, s ), farHeight( x, s + e ) - farHeight( x, s - e ) ) / ( 2 * e );
 		if ( sl > 1.05 || R() > dens ) continue;
@@ -663,7 +691,12 @@ function addRocks() {
 			const cluster = [ 120, 285, 345, 540, 610 ][ R() * 5 | 0 ], s = cluster + ( R() - 0.5 ) * 34, side = cluster === 345 || R() < 0.6 ? - 1 : 1, x = centerX( s ) + side * ( halfWidth( s ) + 5 + R() * 14 ), r = 0.8 + R() * R() * 4.2;
 			list.push( new THREE.Matrix4().compose( ( addObstacle( x, s, r * 0.95 ), new THREE.Vector3( x, groundHeight( x, s ) + r * 0.12, - s ) ), new THREE.Quaternion().setFromEuler( new THREE.Euler( R() * 0.5, R() * TAU, R() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
 		}
-		const im = new THREE.InstancedMesh( g, mat, list.length ); list.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im );
+		// Felsen der unteren Haelfte, in der Klamm und auf der Piste (eigener Zufall, damit oben alles bleibt, wie es war)
+		const Q = makeRandom( 50 + v ), low = [], rock = ( x, s, r, sink = 0.12 ) => low.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) + r * sink, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( Q() * 0.5, Q() * TAU, Q() * 0.5 ) ), new THREE.Vector3( r * 1.2, r, r ) ) );
+		for ( let i = 0; i < 20; i ++ ) { const s = [ 830, 1045, 1180, 1345, 1400 ][ Q() * 5 | 0 ] + ( Q() - 0.5 ) * 30, x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + 6 + Q() * 14 ), r = 0.8 + Q() * Q() * 4; addObstacle( x, s, r * 0.95 ); rock( x, s, r ); }
+		for ( let i = 0; i < 22; i ++ ) { const s = lerp( 866, 1006, Q() ), x = centerX( s ) + ( Q() < 0.5 ? - 1 : 1 ) * ( halfWidth( s ) + ( i % 3 ? 2.9 + Q() * 0.7 : 9 + Q() * 5 ) ); rock( x, s, 0.7 + Q() * ( i % 3 ? 0.7 : 1.8 ), - 0.25 ); }
+		HAZARDS.filter( h => h.r ).forEach( ( h, i ) => { if ( i === v ) rock( centerX( h.s ) + h.u, h.s, h.r, 0.2 ); } );
+		for ( const part of [ list, low ] ) { const im = new THREE.InstancedMesh( g, mat, part.length ); part.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add( im ); }
 	}
 }
 
@@ -692,24 +725,43 @@ function addNets() {
 	const pm = new THREE.MeshStandardNodeMaterial( { roughness: 0.45 } ); pm.colorNode = mix( vec3( 0.90, 0.28, 0.04 ), vec3( 0.9 ), step( 0.86, positionGeometry.y ) );
 	const im = new THREE.InstancedMesh( pg, pm, poles.length ); poles.forEach( ( M, i ) => im.setMatrixAt( i, M ) ); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add( im );
 	// Randstangen
-	const edge = []; for ( let s = 0; s < 700; s += 14 ) for ( const sd of [ - 1, 1 ] ) { const x = centerX( s ) + sd * ( halfWidth( s ) - 0.4 ); edge.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) - 0.1, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( ( R() - 0.5 ) * 0.1, 0, ( R() - 0.5 ) * 0.1 ) ), new THREE.Vector3( 0.7, 1.35, 0.7 ) ) ); }
+	const edge = []; for ( let s = 0; s < 1590; s += 14 ) for ( const sd of [ - 1, 1 ] ) { const x = centerX( s ) + sd * ( halfWidth( s ) - 0.4 ); edge.push( new THREE.Matrix4().compose( new THREE.Vector3( x, groundHeight( x, s ) - 0.1, - s ), new THREE.Quaternion().setFromEuler( new THREE.Euler( ( R() - 0.5 ) * 0.1, 0, ( R() - 0.5 ) * 0.1 ) ), new THREE.Vector3( 0.7, 1.35, 0.7 ) ) ); }
 	const ie = new THREE.InstancedMesh( pg, pm, edge.length ); edge.forEach( ( M, i ) => ie.setMatrixAt( i, M ) ); ie.castShadow = ie.receiveShadow = true; ie.frustumCulled = false; scene.add( ie );
 }
 function addGates( list ) {
 	const pole = new THREE.CylinderGeometry( 0.016, 0.016, 1.9, 8 ); pole.translate( 0, 0.9, 0 );
 	const cloth = new THREE.PlaneGeometry( 0.78, 0.52, 10, 6 ), cp = cloth.attributes.position; for ( let i = 0; i < cp.count; i ++ ) cp.setZ( i, Math.sin( cp.getX( i ) * 9 + cp.getY( i ) * 3 ) * 0.022 ); cloth.computeVertexNormals();
-	list.forEach( ( { s, u, side }, i ) => {
-		const c = i % 2 ? vec3( 0.03, 0.11, 0.55 ) : vec3( 0.78, 0.03, 0.03 ), m = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); m.colorNode = c; m.emissiveNode = c.mul( 0.22 );
-		const x = centerX( s ) + u, grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
+	const mats = [ vec3( 0.78, 0.03, 0.03 ), vec3( 0.03, 0.11, 0.55 ) ].map( c => { const m = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); m.colorNode = c; m.emissiveNode = c.mul( 0.22 ); return m; } );
+	list.forEach( ( { s, u, side, w }, i ) => { for ( const at of [ u, u + side * w ] ) {
+		const m = mats[ i % 2 ], x = centerX( s ) + at, grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
 		for ( const dx of [ - 0.42, 0.42 ] ) { const p = new THREE.Mesh( pole, m ); p.position.x = dx; p.rotation.z = side * 0.03; p.castShadow = p.receiveShadow = true; grp.add( p ); }
 		const f = new THREE.Mesh( cloth, m ); f.position.y = 1.42; f.castShadow = f.receiveShadow = true; grp.add( f ); scene.add( grp );
-	} );
+	} } );
 	// Orange Faehnchen saeumen jede Schanze, nur zur Orientierung
 	const fm = new THREE.MeshStandardNodeMaterial( { roughness: 0.55, side: THREE.DoubleSide } ); fm.colorNode = vec3( 0.95, 0.24, 0.02 ); fm.emissiveNode = vec3( 0.30, 0.07, 0.005 );
 	for ( const k of KICKERS ) for ( const sd of [ - 1, 1 ] ) for ( let i = 0; i < 3; i ++ ) {
 		const s = k.s - i * k.len * 0.45, x = centerX( s ) + k.u + sd * ( k.w + 1.5 ), grp = new THREE.Group(); grp.position.set( x, groundHeight( x, s ) - 0.08, - s );
 		const p = new THREE.Mesh( pole, fm ), f = new THREE.Mesh( cloth, fm ); p.scale.y = i ? 1 : 1.35; f.position.set( sd * 0.39, i ? 1.5 : 2.15, 0 ); for ( const o of [ p, f ] ) { o.castShadow = o.receiveShadow = true; grp.add( o ); } scene.add( grp );
 	}
+	// Gleiche Faehnchen warnen bergauf vor jedem Hindernis
+	for ( const h of HAZARDS ) for ( const sd of [ - 1, 1 ] ) {
+		const s = h.s - 9, x = centerX( s ) + h.u + sd * ( ( h.r ?? 1 ) * 0.5 + 0.2 ), grp = new THREE.Group(), p = new THREE.Mesh( pole, fm ), f = new THREE.Mesh( cloth, fm ); grp.position.set( x, groundHeight( x, s ) - 0.08, - s ); grp.rotation.z = - sd * 0.25; f.position.set( sd * 0.39, 1.5, 0 ); for ( const o of [ p, f ] ) { o.castShadow = o.receiveShadow = true; grp.add( o ); } scene.add( grp );
+	}
+}
+
+// ---------- Start- und Zielbogen ----------
+function addArches() {
+	const arch = ( s, half, high, bar, color, text, sub ) => {
+		const W = half * 2, [ c, g ] = canvas( 2048, Math.round( 2048 * bar / W ) ), H = c.height; g.fillStyle = color; g.fillRect( 0, 0, 2048, H ); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+		const line = ( t, x, size ) => { g.font = `900 ${ size }px "Avenir Next", "Arial Black", Arial, sans-serif`; g.fillText( t, x, H * 0.53 ); }; line( text, 1024, H * 0.74 ); for ( const x of [ 400, 1648 ] ) line( sub, x, H * 0.36 );
+		for ( let i = 0; i < 2048 / H * 4; i ++ ) for ( const r of [ 0, 1 ] ) { g.fillStyle = ( i + r ) % 2 ? '#fff' : '#111'; if ( i < 4 || i > 2048 / H * 4 - 5 ) for ( let q = 0; q < 2; q ++ ) g.fillRect( i * H / 4, ( r + q * 2 ) * H / 4, H / 4 + 1, H / 4 + 1 ); }
+		const tex = new THREE.CanvasTexture( c ); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+		const face = new THREE.MeshStandardNodeMaterial( { roughness: 0.6 } ); face.colorNode = texture( tex ).rgb; face.emissiveNode = texture( tex ).rgb.mul( 0.16 ); const body = new THREE.MeshStandardNodeMaterial( { color, roughness: 0.6 } );
+		const cx = centerX( s ), grp = new THREE.Group(), base = Math.max( ...[ - half, 0, half ].map( u => groundHeight( cx + u, s ) ) ); grp.position.set( cx, base, - s ); grp.rotation.y = - Math.atan( ( centerX( s + 3 ) - centerX( s - 3 ) ) / 6 );
+		const put = ( geo, m, x, y ) => { const e = new THREE.Mesh( geo, m ); e.position.set( x, y, 0 ); e.castShadow = e.receiveShadow = true; grp.add( e ); };
+		put( new THREE.BoxGeometry( W, bar, 0.5 ), [ body, body, body, body, face, face ], 0, high + bar / 2 ); for ( const sd of [ - 1, 1 ] ) put( new THREE.CylinderGeometry( 0.3, 0.36, high + bar + 2, 14 ), body, sd * half, ( high + bar - 2 ) / 2 + 0.05 ); scene.add( grp );
+	};
+	arch( RUN0 + 13, 6.5, 4, 1.2, '#b3121c', 'STEILKLAMM', '' ); arch( RUN1, halfWidth( RUN1 ) + 0.6, 6, 2.2, '#b3121c', 'ZIEL', 'STEILKLAMM' );
 }
 
 // ---------- Holzhuetten am Pistenrand ----------
@@ -1021,18 +1073,26 @@ function newRun( s = RUN0, v = 6 ) {
 }
 const speedOf = p => Math.hypot( p.vx, p.vs, p.vy );
 
+// Nach einem Sturz neben das Hindernis stellen, nicht direkt davor
+function freeSpot( p, lim ) {
+	for ( let n = 0; n < 4; n ++ ) {
+		let hit = null; for ( let k = Math.floor( p.s / 4 ) - 1, e = k + 5; k <= e && ! hit; k ++ ) hit = ( obstacles.get( k ) || [] ).find( o => o.s > p.s - 2 && o.s < p.s + 15 && Math.abs( p.x - o.x ) < o.r + 1.4 );
+		if ( ! hit ) return; const c = centerX( p.s ), w = hit.r + 1.6, side = p.x >= hit.x ? 1 : - 1, free = q => Math.abs( hit.x + q * w - c ) < lim; p.x = hit.x + ( free( side ) ? side : - side ) * w;
+	}
+}
 function crashRun( p, why ) { if ( p.crash > 0 || p.safe > 0 ) return; p.crash = 2.1; p.crashWhy = why; p.crashSide = p.vx - p.edge > 0 ? 1 : - 1; p.events.push( 'crash' ); }
 
 // inp: steer -1..1, tuck, jump (nur im Moment des Druecks wahr)
 function physicsStep( p, inp, dt = STEP ) {
 	p.t += dt; p.safe = Math.max( 0, ( p.safe || 0 ) - dt );
 	const u = p.x - centerX( p.s ), hw = halfWidth( p.s ), ice = pisteIce( u, p.s ), deep = sstep( 0, 3, Math.abs( u ) - hw );
+	if ( p.finish && speedOf( p ) < 0.4 && ! p.air ) { p.vx = p.vs = p.vy = 0; p.slip *= 0.9; p.edge *= 0.95; p.lean *= 0.97; p.comp *= 0.96; return; }
 	p.deep = deep; if ( inp.jump ) p.jumpBuffer = 0.14; p.jumpBuffer -= dt;
 
 	if ( p.crash > 0 ) { // Sturz: rutscht aus, danach geht es an Ort und Stelle weiter
 		p.crash -= dt; const k = Math.exp( - dt * ( p.air ? 0.3 : 2.4 ) ); p.vx *= k; p.vs *= k;
 		p.vy -= G * dt; p.x += p.vx * dt; p.s += p.vs * dt; p.y += p.vy * dt; const g = groundHeight( p.x, p.s ); p.air = p.y > g + 0.05; if ( p.y <= g ) { p.y = g; p.vy = Math.max( p.vy, 0 ) * 0; }
-		if ( p.crash <= 0 ) { const c = centerX( p.s ), lim = hw - 3; p.x = clampN( p.x, c - lim, c + lim ); p.y = groundHeight( p.x, p.s ); p.vx = 0; p.vs = 6; p.vy = 0; p.yaw = Math.atan( ( centerX( p.s + 2 ) - c ) / 2 ); p.edge = p.tuck = p.slip = p.lean = p.charge = p.hold = 0; p.air = false; p.crash = 0; p.safe = 1.2; p.events.push( 'up' ); }
+		if ( p.crash <= 0 ) { const c = centerX( p.s ), lim = hw - 3; p.x = clampN( p.x, c - lim, c + lim ); freeSpot( p, lim ); p.y = groundHeight( p.x, p.s ); p.vx = 0; p.vs = 6; p.vy = 0; p.yaw = Math.atan( ( centerX( p.s + 2 ) - c ) / 2 ); p.edge = p.tuck = p.slip = p.lean = p.charge = p.hold = 0; p.air = false; p.crash = 0; p.safe = 1.2; p.events.push( 'up' ); }
 		return;
 	}
 
@@ -1045,7 +1105,7 @@ function physicsStep( p, inp, dt = STEP ) {
 	if ( p.air ) {
 		p.airT += dt; p.yaw += p.edge * 0.55 * dt * ( p.yaw * p.edge > 0 && Math.abs( p.yaw ) > PHYS.maxYaw ? 0 : 1 ); const k = 1 - PHYS.dragTuck * 0.6 * speedOf( p ) * dt; p.vx *= k; p.vs *= k; p.vy -= G * dt;
 		p.x += p.vx * dt; p.s += p.vs * dt; p.y += p.vy * dt; p.lean += ( p.edge * 0.22 - p.lean ) * ( 1 - Math.exp( - dt * 5 ) );
-		const g = groundHeight( p.x, p.s );
+		const g = groundHeight( p.x, p.s ); if ( p.airT <= 0.06 ) p.y = Math.max( p.y, g ); // direkt nach dem Abheben nicht einsinken
 		if ( p.y <= g && p.airT > 0.06 ) {
 			const n = groundNormal( p.x, p.s, 1.4 ), vn = p.vx * n.x + p.vy * n.y - p.vs * n.z; // z = -s
 			p.y = g; p.air = false; p.impact = Math.max( 0, - vn ); p.vx -= n.x * vn; p.vy -= n.y * vn; p.vs += n.z * vn;
@@ -1065,7 +1125,7 @@ function physicsStep( p, inp, dt = STEP ) {
 	const guard = rel * p.edge > 0 ? 1 - sstep( PHYS.maxYaw * 0.55, PHYS.maxYaw, Math.abs( rel ) ) : 1;
 	p.yaw += p.edge * turn * guard * dt - rel * ( 1 - Math.abs( want ) ) * 0.55 * dt;
 	// Fahrtrichtung folgt den Ski, soweit die Kanten greifen
-	let dir = Math.atan2( p.vx, p.vs ), slip = wrapAngle( p.yaw - dir ); const grip = lerp( PHYS.grip, PHYS.gripIce, ice ) * lerp( 1, 0.8, deep ) * lerp( 0.62, 1, Math.max( Math.abs( p.edge ), 1 - Math.abs( want ) ) );
+	let dir = Math.atan2( p.vx, p.vs ), slip = wrapAngle( p.yaw - dir ); const grip = lerp( PHYS.grip, PHYS.gripIce, ice ) * lerp( 1, 0.8, deep ) * lerp( 0.62, 1, Math.max( Math.abs( p.edge ), 1 - Math.abs( want ) ) ) * ( p.finish ? 0.12 : 1 );
 	const maxTurn = grip / Math.max( v, 4 ) * dt, d = clampN( slip * ( 1 - Math.exp( - dt * 14 ) ), - maxTurn, maxTurn ); dir += d; slip -= d; p.slip = slip;
 	const lat = d / dt * v; // Querbeschleunigung
 	// Kraefte laengs
@@ -1073,11 +1133,12 @@ function physicsStep( p, inp, dt = STEP ) {
 	const sx = Math.sin( dir ), cz = Math.cos( dir ), along = new THREE.Vector3( sx, ( - n.x * sx + n.z * cz ) / n.y, - cz ).normalize();
 	const drift = sstep( 0.10, 0.60, Math.abs( slip ) ), mu = lerp( lerp( PHYS.glide, PHYS.glideIce, ice ), PHYS.glideDeep, deep );
 	let acc = - G * along.y - mu * G * n.y - lerp( PHYS.drag, PHYS.dragTuck, p.tuck ) * v * v - PHYS.edgeDrag * p.edge * p.edge - PHYS.scrub * drift;
-	if ( v < 7 ) acc += 4 * ( 1 - v / 7 ); // anschieben
+	if ( p.finish ) acc -= 4; // Auslauf
+	else if ( v < 7 ) acc += 4 * ( 1 - v / 7 ); // anschieben
 	// Lange, saubere Schwuenge werden allmaehlich etwas schneller, solange sich die Fahrt noch dreht
 	const clean = Math.abs( p.edge ) > 0.45 && Math.abs( slip ) < 0.13 && v > 9; p.hold = clean ? p.hold + dt : Math.max( 0, p.hold - dt * 4 );
 	acc += PHYS.longCarve * sstep( 0.4, 1.3, p.hold ) * Math.min( 1, guard * 4 );
-	v = Math.max( 1.5, v + acc * dt );
+	v = Math.max( p.finish ? 0 : 1.5, v + acc * dt );
 	// Sauberer Schwung laedt auf, beim Umkanten gibt es Schub
 	if ( clean ) p.charge = Math.min( 1, p.charge + dt * 0.9 ); else if ( drift > 0.4 ) p.charge = Math.max( 0, p.charge - dt * 2 );
 	if ( p.charge > 0.25 && Math.abs( p.edge ) < 0.22 ) { v += 1.3 * p.charge; p.events.push( 'boost' ); p.charge = 0; }
@@ -1095,9 +1156,10 @@ function physicsStep( p, inp, dt = STEP ) {
 }
 const wrapAngle = a => Math.atan2( Math.sin( a ), Math.cos( a ) );
 
+const BARRIERS = [ ...NETS, ...WALLS ];
 function obstaclesStep( p ) {
 	const c = centerX( p.s ), u = p.x - c, over = p.y - groundHeight( p.x, p.s );
-	for ( const [ s0, s1, sd, off ] of NETS ) { // Fangnetz federt zurueck
+	for ( const [ s0, s1, sd, off ] of BARRIERS ) { // Fangnetz federt zurueck
 		const edge = halfWidth( p.s ) + off - 0.35, pen = u * sd - edge; if ( p.s < s0 || p.s > s1 || pen < 0 || pen > 1.4 || over > 1.9 ) continue;
 		p.x = c + sd * edge; const out = p.vx * sd; if ( out > 0 ) { p.events.push( 'net' ); p.vx = - sd * out * 0.35; p.vs *= 0.86; p.yaw = Math.atan2( p.vx, p.vs ); if ( out > 13 ) crashRun( p, 'Netz' ); }
 	}
@@ -1109,16 +1171,39 @@ function obstaclesStep( p ) {
 }
 
 // ---------- Ideallinie und einfacher Testfahrer ----------
-const WAVE = 92, AMP = 7;
-const carveEnv = s => 1 - sstep( 240, 272, s ) * ( 1 - sstep( 420, 452, s ) );
-const lateral = s => AMP * carveEnv( s ) * sstep( RUN0, RUN0 + 30, s ) * Math.sin( ( s - RUN0 ) * TAU / WAVE );
-const pathX = s => centerX( s ) + lateral( s );
-const gates = []; for ( let k = 0; k < 14; k ++ ) { const s = RUN0 + WAVE * ( 0.25 + k * 0.5 ), e = carveEnv( s ); if ( e > 0.95 && s < 620 && ! ( s > 225 && s < 480 ) ) { const sd = k % 2 ? - 1 : 1; gates.push( { s, u: sd * ( AMP - 1.75 ), side: sd } ); } }
+// Torlauf-Abschnitte: [Anfang, Wellenlaenge, Tore]. Je schneller die Stelle, desto weiter stehen die Tore auseinander.
+const AMP = 7, ZONES = [ [ RUN0, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
+const zoneEnv = ( [ a, w, n ], s ) => sstep( a, a + 0.22 * w, s ) * ( 1 - sstep( a + ( n / 2 - 0.22 ) * w, a + n / 2 * w, s ) );
+const carveEnv = s => ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
+const lateral = s => ZONES.reduce( ( m, z ) => m + AMP * zoneEnv( z, s ) * Math.sin( ( s - z[ 0 ] ) * TAU / z[ 1 ] ), 0 );
+// Wege um die Hindernisse
+const DODGE = [ [ 690, 5.2, 20 ], [ 731, 1.2, 16 ], [ 1330, - 3.6, 18 ], [ 1368, 1.0, 16 ] ], dodge = s => DODGE.reduce( ( m, [ c, a, w ] ) => m + a * bump( s, c, w ), 0 );
+// Tor = zwei gleiche Fahnen, dazwischen durch. u = innere Fahne, w = Breite nach aussen
+const gates = []; for ( const [ a, w, n ] of ZONES ) for ( let k = 0; k < n; k ++ ) { const sd = k % 2 ? - 1 : 1, s = a + w * ( 0.25 + k * 0.5 ), u = AMP - 2.6; gates.push( { s, u: sd * u, side: sd, w: Math.min( 8, halfWidth( s ) - 1 - u ) } ); }
 const BOT = { near: 7.4, look: 0.58, wide: 1.60, edge: 0.07, slip: 0.08, gain: 5.3 };
 function botInput( p ) {
-	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
- return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3, jump: false };
+	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide + dodge( p.s + L ) * 1.15 - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
+ return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3 && carveEnv( p.s + 45 ) < 0.3 && Math.abs( dodge( p.s + 15 ) ) < 0.4, jump: false };
 }
+
+// ===== 47-rennen.js =====
+// ---------- Rennen: Zeit, Tore, Ziel (ohne Grafik) ----------
+const PENALTY = 3, COUNT = 0.75; // Sekunden je verpasstem Tor, Sekunden je Countdown-Schritt
+const newRace = ( phase = 'lauf' ) => ( { phase, wait: phase === 'start' ? 3 * COUNT : 0, time: 0, missed: 0, passed: 0, next: 0, events: [] } );
+const gateOk = ( g, u ) => { const d = ( u - g.u ) * g.side; return d > - 0.25 && d < g.w + 0.25; };
+// Nach jedem Physiktakt: s0, x0 = Ort vor dem Takt
+function raceStep( r, p, s0, x0, dt = STEP ) {
+	if ( r.phase !== 'lauf' ) return;
+	while ( r.next < gates.length && p.s >= gates[ r.next ].s ) {
+		const g = gates[ r.next ], f = clampN( ( g.s - s0 ) / Math.max( 1e-6, p.s - s0 ), 0, 1 ), u = lerp( x0, p.x, f ) - centerX( g.s ), ok = gateOk( g, u );
+		if ( ok ) r.passed ++; else r.missed ++; r.events.push( { type: ok ? 'tor' : 'verpasst', i: r.next, u } ); r.next ++;
+	}
+	if ( p.s >= RUN1 ) { r.time += dt * clampN( ( RUN1 - s0 ) / Math.max( 1e-6, p.s - s0 ), 0, 1 ); r.phase = 'ziel'; p.finish = true; r.events.push( { type: 'ziel' } ); } else r.time += dt;
+}
+const totalTime = r => r.time + r.missed * PENALTY;
+const clock = t => { const h = Math.floor( t * 100 + 1e-6 ), m = Math.floor( h / 6000 ), s = Math.floor( h / 100 ) % 60; return `${ m }:${ String( s ).padStart( 2, '0' ) },${ String( h % 100 ).padStart( 2, '0' ) }`; };
+// Im Ziel schwingt der Fahrer von selbst ab
+const finishInput = ( r, p ) => ( { steer: speedOf( p ) < 24 && ! p.air ? 1 : 0, tuck: false, jump: false } );
 
 // ===== 50-effekte.js =====
 // ---------- Schneestaub: weiche Wolken und koernige Spritzer ----------
@@ -1235,19 +1320,19 @@ const padHTML = ( () => {
 
 // ===== 60-start.js =====
 const ui = id => document.getElementById( id );
-const state = { run: null, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0 };
+const state = { run: null, race: null, flash: 0, shown: false, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0 };
 const view = { yaw: 0, pitch: 0, zoom: 1, pos: V3(), look: V3(), dir: V3( 0, - 0.4, - 1 ).normalize(), roll: 0, drop: 0, ready: false };
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.12, 9000 );
 
 // ---------- Eingabe ----------
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowDown: 'tuck', KeyS: 'tuck', Space: 'jump', KeyR: 'restart', Escape: 'pause' };
 const held = { left: new Set(), right: new Set(), tuck: new Set(), jump: new Set() }; let jumpEdge = false;
-const press = ( a, src ) => { if ( a === 'jump' && ! held.jump.size ) jumpEdge = true; held[ a ]?.add( src ); ui( 'hint' ).classList.add( 'gone' ); }, release = src => { for ( const k in held ) held[ k ].delete( src ); };
+const press = ( a, src ) => { if ( a === 'jump' && ! held.jump.size ) jumpEdge = true; held[ a ]?.add( src );  }, release = src => { for ( const k in held ) held[ k ].delete( src ); };
 function readInput() {
 	if ( state.bot ) return botInput( state.run );
 	const i = { steer: ( held.right.size ? 1 : 0 ) - ( held.left.size ? 1 : 0 ), tuck: held.tuck.size > 0, jump: jumpEdge }; jumpEdge = false; return i;
 }
-function restart() { state.run = newRun(); state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
+function restart( phase = state.bot || window.skiManual ? 'lauf' : 'start' ) { state.run = newRun(); state.race = newRace( phase ); if ( phase !== 'lauf' ) state.run.vs = state.run.vy = 0; state.flash = state.fade = 0; view.yaw = phase === 'bereit' ? - 0.75 : 0; view.pitch = 0; view.zoom = phase === 'bereit' ? 1.15 : 1; state.shown = false; jumpEdge = false; state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
 
 // Physik -> sichtbarer Zustand, einmal je Bild
 function syncState( dt ) {
@@ -1281,10 +1366,19 @@ function syncState( dt ) {
 	for ( const ev of p.events ) if ( ev === 'land' ) { st.shake = Math.min( 1, p.impact / 9 ); for ( let i = 0; i < 26; i ++ ) { const a = R() * TAU, q = 1 + R() * 3.5; spray.emit( st.pos.x + Math.cos( a ) * 0.3, st.pos.y + 0.05, st.pos.z + Math.sin( a ) * 0.3, st.vel.x * 0.55 + Math.cos( a ) * q, st.vel.y * 0.5 + 0.6 + R() * 2, st.vel.z * 0.55 + Math.sin( a ) * q, 0.3 + R() * 0.5, 0.5 + R() * 0.7, 0.55, 0 ); } } else if ( ev === 'crash' ) st.shake = 1;
 	p.events.length = 0; st.shake *= Math.exp( - dt * 5 );
 	spray.step( dt ); U.rider.value.copy( st.pos ); U.speed.value = st.v; U.wind.value.copy( st.vel ); updateTreeLod( st.s );
-	st.fade = Math.min( sstep( RUN1, RUN1 - 16, st.s ), 1 ); camStep( dt );
+	st.fade = Math.min( 1, st.fade + dt * 4 ); st.flash = Math.max( 0, st.flash - dt ); camStep( dt );
 }
 let acc = 0;
-function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc >= STEP ) { physicsStep( state.run, readInput() ); acc -= STEP; n ++; } if ( n ) { if ( state.run.s > RUN1 ) restart(); else syncState( n * STEP ); } return n * STEP; }
+function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc >= STEP ) { raceTick(); acc -= STEP; n ++; } if ( n ) { if ( state.bot && state.race.phase === 'ziel' ) restart(); else syncState( n * STEP ); } return n * STEP; }
+// Ein Takt Rennen: bereit -> start (Countdown) -> lauf -> ziel
+function raceTick() {
+	const r = state.race, p = state.run;
+	if ( r.phase === 'bereit' ) return;
+	if ( r.phase === 'start' ) { jumpEdge = false; r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
+	const s0 = p.s, x0 = p.x; physicsStep( p, r.phase === 'ziel' ? finishInput( r, p ) : readInput() ); raceStep( r, p, s0, x0 );
+	if ( r.phase === 'ziel' ) r.after = ( r.after ?? 0 ) + STEP;
+	for ( const e of r.events ) if ( e.type === 'verpasst' ) state.flash = 1.6; r.events.length = 0;
+}
 
 // ---------- Kamera ----------
 // follow: groesster Schwenk (rad), soft: wie schnell er erreicht wird, spring: Traegheit, roll: Neigung in Kurven
@@ -1332,21 +1426,26 @@ async function start() {
 	scene.fogNode = hazeNode();
 
 	await tell( 'Berg wird geformt' );
-	const snowM = makeSnowMaterial(), ROWS = nearS.length - 1, CH = 6;
+	const snowM = makeSnowMaterial(), ROWS = nearS.length - 1, CH = 12;
 	for ( let c = 0; c < CH; c ++ ) { const a = Math.round( ROWS * c / CH ), b = Math.round( ROWS * ( c + 1 ) / CH ), m = new THREE.Mesh( gridGeometry( nearGrid, a, b ), snowM ); m.receiveShadow = true; scene.add( m ); }
 	// Ferne Berge: unter der feinen Piste ausgespart bzw. abgesenkt
 	const inside = k => { const x = farGrid.pos[ k * 3 ], s = - farGrid.pos[ k * 3 + 2 ]; return Math.abs( x - centerX( s ) ) < 96 && s > S0 + 20 && s < S1 - 20; };
 	for ( let k = 0; k < farGrid.nx * farGrid.ns; k ++ ) if ( inside( k ) ) farGrid.pos[ k * 3 + 1 ] -= 9;
 	const fm = new THREE.Mesh( gridGeometry( farGrid, 0, farGrid.ns - 1, ( i, j ) => { const k = j * farGrid.nx + i; return inside( k ) && inside( k + 1 ) && inside( k + farGrid.nx ) && inside( k + farGrid.nx + 1 ); } ), makeMountainMaterial() ); fm.receiveShadow = true; fm.frustumCulled = false; scene.add( fm );
 	await tell( 'Wald wächst' ); addTrees(); addRocks();
-	await tell( 'Piste wird gesichert' ); addNets(); addGates( gates ); addHuts();
+	await tell( 'Piste wird gesichert' ); addNets(); addGates( gates ); addArches(); addHuts();
 	await tell( 'Fahrer macht sich bereit' ); buildRider();
 
 	// Abendsonne mit einmal berechneter, grosser Schattenkarte
-	const sun = new THREE.DirectionalLight( new THREE.Color( 1.0, 0.70, 0.45 ), 10.5 ), box = new THREE.Box3(), mid = V3( centerX( 330 ), profile( 330 ), - 330 ); sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); scene.add( sun, sun.target );
-	const sc = sun.shadow.camera; sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); { const o = new THREE.Object3D(); const m = new THREE.Matrix4().lookAt( sun.position, mid, sc.up ); o.quaternion.setFromRotationMatrix( m ).invert(); const p = V3(); for ( let s = - 20; s <= 700; s += 12 ) for ( let u = - 50; u <= 46; u += 12 ) for ( const t of [ 0, 17 ] ) { const x = centerX( s ) + u; p.set( x, groundHeight( x, s ) + t, - s ).sub( sun.position ).applyQuaternion( o.quaternion ); box.expandByPoint( p ); } }
-	Object.assign( sc, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max( 1, - box.max.z - 60 ), far: - box.min.z + 20 } ); sc.updateProjectionMatrix();
-	const mx = MOBILE ? 4096 : Math.min( 8192, 8192 ), ratio = ( box.max.y - box.min.y ) / ( box.max.x - box.min.x ); sun.castShadow = true; sun.shadow.mapSize.set( mx, clampN( Math.round( mx * ratio * 1.4 / 256 ) * 256, 1024, 4096 ) ); sun.shadow.bias = - 0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1.6; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
+	// Die Schattenkarte deckt 720 m Piste ab und rueckt alle 300 m mit
+	const sun = new THREE.DirectionalLight( new THREE.Color( 1.0, 0.70, 0.45 ), 10.5 ), box = new THREE.Box3(), sc = sun.shadow.camera; scene.add( sun, sun.target ); sc.up.copy( V3( 0, Math.cos( 0.41 ), - Math.sin( 0.41 ) ) ); let sunAt = - 1;
+	const placeSun = s => {
+		const w = clampN( Math.floor( ( s - 10 ) / 300 ), 0, 3 ); if ( w === sunAt ) return; sunAt = w; const a = w * 300, mid = V3( centerX( a + 330 ), profile( a + 330 ), - a - 330 ), o = new THREE.Object3D(), p = V3();
+		sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); o.quaternion.setFromRotationMatrix( new THREE.Matrix4().lookAt( sun.position, mid, sc.up ) ).invert(); box.makeEmpty();
+		for ( let s = a - 20; s <= a + 700; s += 12 ) for ( let u = - 50; u <= 46; u += 12 ) for ( const t of [ 0, 17 ] ) { const x = centerX( s ) + u; p.set( x, groundHeight( x, s ) + t, - s ).sub( sun.position ).applyQuaternion( o.quaternion ); box.expandByPoint( p ); }
+		Object.assign( sc, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max( 1, - box.max.z - 60 ), far: - box.min.z + 20 } ); sc.updateProjectionMatrix(); sun.shadow.needsUpdate = true;
+	}; placeSun( RUN0 );
+	const mx = MOBILE ? 4096 : Math.min( 8192, 8192 ), ratio = ( box.max.y - box.min.y ) / ( box.max.x - box.min.x ); sun.castShadow = true; sun.shadow.mapSize.set( mx, clampN( Math.round( mx * ratio * 1.4 / 256 ) * 256, 1024, 4096 ) ); sun.shadow.bias = - 0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1.6; sun.shadow.autoUpdate = false;
 
 	const pipeline = makePipeline( renderer, camera );
 	renderer.setRenderTarget( trackRT ); renderer.setClearColor( 0x000000, 1 ); renderer.clear(); renderer.setRenderTarget( null );
@@ -1367,12 +1466,24 @@ async function start() {
 	let target = null;
 	const draw = () => {
 		if ( state.paused ) camStep( 0 ); calcVP( vp ); if ( ! moved || ! view.old ) vpOld.copy( vp ); prevVP.value.copy( vpOld ); camWorld.value.copy( camera.matrixWorld ); projInv.value.copy( camera.projectionMatrixInverse ); dome.position.copy( camera.position );
-		blurAmount.value = moved ? 0.85 * STEP / moved : 0;
+		placeSun( state.s ); blurAmount.value = moved ? 0.85 * STEP / moved : 0;
 		tracks();
 		renderRiderShadow( renderer, scene, state.pos.clone().addScaledVector( state.up, 0.62 ).add( V3( state.up.x, 0, 0 ) ) );
-		renderer.setRenderTarget( target ); pipeline.render(); renderer.setRenderTarget( null ); ui( 'fade' ).style.opacity = 1 - state.fade; ui( 'speed' ).textContent = Math.round( state.v * 3.6 );
+		renderer.setRenderTarget( target ); pipeline.render(); renderer.setRenderTarget( null ); ui( 'fade' ).style.opacity = 1 - state.fade; hud();
 	};
 
+	const store = { get: k => { try { return localStorage.getItem( k ); } catch { return null; } }, set: ( k, v ) => { try { localStorage.setItem( k, v ); } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } } };
+	// ---------- Anzeige ----------
+	const KEY = 'ski.best.steilklamm', put = ( id, t ) => { const e = ui( id ); if ( e.textContent !== t ) e.textContent = t; }, best = () => { const b = Number( store.get( KEY ) ); return b > 0 ? b : null; };
+	let phase = '';
+	const hud = () => {
+		const r = state.race; put( 'speed', String( Math.round( state.v * 3.6 ) ) ); put( 'time', clock( r.time ) ); put( 'missed', state.flash > 0 ? `Tor verpasst  +${ PENALTY } s` : r.missed ? `${ r.missed } ${ r.missed === 1 ? 'Tor' : 'Tore' } verpasst` : '' ); ui( 'missed' ).classList.toggle( 'hot', state.flash > 0 );
+		put( 'count', r.phase === 'start' ? String( Math.ceil( r.wait / COUNT ) ) : r.phase === 'lauf' && r.time < 0.8 && ! state.bot ? 'Los!' : '' );
+		if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; if ( phase === 'bereit' ) put( 'bestStart', best() ? `Deine Bestzeit: ${ clock( best() ) }` : '' ); }
+		if ( r.phase !== 'ziel' || state.shown || r.after < 1.8 || state.bot ) { document.body.classList.toggle( 'done', state.shown ); return; }
+		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old - 0.005; if ( top ) store.set( KEY, t.toFixed( 3 ) );
+		put( 'total', clock( t ) ); put( 'rDrive', clock( r.time ) ); put( 'rGates', `${ r.passed } von ${ gates.length }` ); put( 'rPen', `+${ r.missed * PENALTY } s` ); put( 'rBest', clock( top ? t : old ) ); put( 'newBest', top ? ( old ? `Neue Bestzeit, ${ ( old - t ).toFixed( 2 ).replace( '.', ',' ) } s schneller` : 'Deine erste Bestzeit' ) : `${ ( t - old ).toFixed( 2 ).replace( '.', ',' ) } s hinter deiner Bestzeit` ); document.body.classList.add( 'done' );
+	};
 	const after = () => { vpOld.copy( vp ); view.old = true; };
 
 	// ---------- Bedienung ----------
@@ -1381,16 +1492,15 @@ async function start() {
 	el.addEventListener( 'pointermove', e => { if ( ! state.paused ) return; const p = pts.get( e.pointerId ); if ( ! p ) return; const dx = e.clientX - p[ 0 ], dy = e.clientY - p[ 1 ]; p[ 0 ] = e.clientX; p[ 1 ] = e.clientY; if ( pts.size === 1 ) { view.yaw -= dx * 0.006; view.pitch = clampN( view.pitch + dy * 0.004, - 0.5, 1.1 ); } else if ( pts.size === 2 ) { const [ a, b ] = [ ...pts.values() ], d = Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ); if ( pinch ) view.zoom = clampN( view.zoom * pinch / d, 0.35, 3 ); pinch = d; } } );
 	for ( const t of [ 'pointerup', 'pointercancel' ] ) el.addEventListener( t, e => { pts.delete( e.pointerId ); pinch = 0; } );
 	el.addEventListener( 'wheel', e => { e.preventDefault(); view.zoom = clampN( view.zoom * Math.exp( e.deltaY * 0.001 ), 0.35, 3 ); }, { passive: false } );
-	const pause = on => { state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); document.body.classList.remove( 'showpad' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
+	const pause = on => { if ( ( on ?? ! state.paused ) && ! bench && ! [ 'start', 'lauf' ].includes( state.race.phase ) && ! window.skiManual ) return; state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); document.body.classList.remove( 'showpad' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
 	const resetView = () => { view.yaw = view.pitch = 0; view.zoom = 1; };
-	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); };
+	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); }; ui( 'go' ).onclick = ui( 'again' ).onclick = () => restart();
 	let fit = 0; ui( 'outfit' ).onclick = () => { fit = ( fit + 1 ) % OUTFITS.length; setOutfit( fit ); ui( 'outfit' ).textContent = 'Outfit: ' + OUTFITS[ fit ].name; };
 	// Tastenstil: wechselbar, wird gemerkt (falls der Browser das Speichern erlaubt)
-	const store = { get: k => { try { return localStorage.getItem( k ); } catch { return null; } }, set: ( k, v ) => { try { localStorage.setItem( k, v ); } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } } };
 	let padStyle = + ( store.get( 'ski.tasten' ) ?? 1 ); if ( ! PADS[ padStyle ] ) padStyle = 1;
 	const drawPad = () => { ui( 'pad' ).className = 's' + padStyle; ui( 'pad' ).innerHTML = padHTML( padStyle ); ui( 'padStyle' ).textContent = 'Tasten: ' + PADS[ padStyle ]; }; drawPad();
 	ui( 'padStyle' ).onclick = () => { padStyle = ( padStyle + 1 ) % PADS.length; store.set( 'ski.tasten', padStyle ); drawPad(); document.body.classList.add( 'showpad' ); };
-	addEventListener( 'keydown', e => { const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
+	addEventListener( 'keydown', e => { if ( e.code === 'Enter' && ! e.repeat && ! state.paused && e.target.tagName !== 'BUTTON' && ( state.race.phase === 'bereit' || state.shown ) ) { restart(); return; } const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
 	addEventListener( 'keyup', e => release( e.code ) ); addEventListener( 'blur', () => { for ( const k in held ) held[ k ].clear(); } );
 	// Touch: ein Finger darf von links nach rechts rutschen, mehrere Finger gleichzeitig
 	const pad = ui( 'pad' ), hit = e => document.elementFromPoint( e.clientX, e.clientY )?.closest?.( '[data-act]' )?.dataset.act, show = () => pad.querySelectorAll( '[data-act]' ).forEach( b => b.classList.toggle( 'on', held[ b.dataset.act ].size > 0 ) );
@@ -1418,8 +1528,8 @@ async function start() {
 		bench = null; state.bot = false; setScale( b.keep ); document.body.classList.remove( 'bench' ); ui( 'result' ).textContent = `${ backend }, ${ innerWidth }×${ innerHeight }, Pixel ${ devicePixelRatio }\n` + b.rows.join( '\n' ); restart(); pause( true );
 	};
 
-	restart(); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, physics: { newRun, physicsStep, crashRun }, restart, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
+	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, low = 0, high = 0, warm = 4, cpuSum = 0;
@@ -1427,7 +1537,7 @@ async function start() {
 		const now = performance.now(), raw = ( now - last ) / 1000, dt = Math.min( 0.1, raw ); last = now; const c0 = performance.now(); moved = state.paused ? 0 : advance( dt ); draw(); after(); frames ++; cpuSum += performance.now() - c0;
 		if ( bench ) { benchStep( raw, performance.now() - c0 ); mark = now; frames = cpuSum = 0; return; }
 		if ( now - mark < 1000 ) return;
-		const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).textContent = `${ Math.round( fps ) } Bilder/s · ${ backend } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms`; cpuSum = 0;
+		const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).innerHTML = `${ Math.round( fps ) } Bilder/s<span> · ${ backend } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms</span>`; cpuSum = 0;
 		if ( warm > 0 ) { warm --; return; } // Anlauf-Ruckler nicht werten
 		low = fps < 52 ? low + 1 : 0; high = fps > 57 ? high + 1 : 0; ceiling += 0.002;
 		if ( low >= 2 ) { ceiling = scale * 0.97; setScale( scale * 0.9 ); low = high = 0; } else if ( high >= 3 && scale * 1.07 < ceiling ) { setScale( scale * 1.07 ); high = 0; }

@@ -131,15 +131,17 @@ function makeSnowMaterial() {
 	// Neigung -> Weltnormale. x = quer, y = bergab (-z)
 	const k = surf.w.mul( 0.55 ).oneMinus();
 	const nW = normalize( n0.sub( normalize( vec3( 1, n0.x.div( n0.y ).negate(), 0 ) ).mul( surf.x.mul( k ) ) ).add( normalize( vec3( 0, n0.z.div( n0.y ).negate(), 1 ) ).mul( surf.y.mul( k ) ) ) ).toVar( 'snowN' );
-	m.normalNode = normalize( cameraViewMatrix.mul( vec4( nW, 0 ) ).xyz );
-
 	const tone = N( wp.xz.mul( 0.021 ) ).b, fine = N( vec2( u.mul( 0.9 ), s.mul( 0.03 ) ) ).a;
 	const base = mix( vec3( 0.84, 0.875, 0.93 ), vec3( 0.93, 0.94, 0.955 ), tone.mul( 0.6 ).add( fine.mul( 0.4 ) ) );
 	const iceCol = vec3( 0.50, 0.63, 0.78 );
 	// Dezente Pistenmarkierung (blaue Lebensmittelfarbe im Weltcup)
 	let lips = float( 0 ); for ( const k of KICKERS ) lips = lips.add( smoothstep( 0.50, 0.42, abs( s.sub( k.s - 0.55 ) ) ).add( smoothstep( 0.22, 0.15, abs( abs( u.sub( k.u ) ).sub( k.w - 0.25 ) ) ).mul( step( k.s - k.len, s ) ).mul( step( s, k.s - 0.3 ) ) ).mul( step( abs( u.sub( k.u ) ), k.w ) ) );
 	const mark = smoothstep( 0.16, 0.07, abs( abs( u ).sub( 11.5 ) ).add( N( wp.xz.mul( 0.7 ) ).b.sub( 0.5 ).mul( 0.16 ) ) ).mul( 0.42 ).mul( smoothstep( 0.35, 0.55, N( wp.xz.mul( 0.9 ) ).a ) );
-	m.colorNode = mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) );
+	// Klamm: wo es steil ist, schaut Fels heraus. Dazu rote Ziellinie
+	const rn = N( vec2( s.mul( 0.11 ), wp.y.mul( 0.17 ) ) ), rf = N( vec2( s.mul( 0.5 ), wp.y.mul( 0.9 ) ) ), cliff = smoothstep( 0.86, 0.66, normalWorldGeometry.y.add( rn.b.sub( 0.5 ).mul( 0.5 ) ).add( rf.a.sub( 0.5 ).mul( 0.42 ) ) ).mul( smoothstep( 10.2, 11.4, abs( u ) ) ).mul( smoothstep( GORGE[ 0 ], GORGE[ 1 ], s ) ).mul( smoothstep( GORGE[ 3 ], GORGE[ 2 ], s ) );
+	const rockCol = mix( vec3( 0.035, 0.037, 0.046 ), vec3( 0.24, 0.225, 0.225 ), smoothstep( 0.15, 0.95, rn.a.mul( 0.62 ).add( rf.b.mul( 0.38 ) ) ) ), goal = smoothstep( 0.42, 0.34, abs( s.sub( RUN1 ) ) ).mul( step( abs( u ), halfWidth( RUN1 ) ) ).mul( 0.85 );
+	const bumpy = normalize( nW.add( vec3( rn.r.sub( 0.498 ).add( rf.r.sub( 0.498 ) ), rf.g.sub( 0.498 ), rn.g.sub( 0.498 ) ).mul( cliff.mul( 1.5 ) ) ) ); m.normalNode = normalize( cameraViewMatrix.mul( vec4( bumpy, 0 ) ).xyz );
+	m.colorNode = mix( mix( mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) ), vec3( 0.75, 0.04, 0.03 ), goal ), rockCol, cliff );
 	m.roughnessNode = mix( float( 0.78 ), float( 0.20 ), surf.w );
 	m.aoNode = surf.z.mul( 0.45 ).oneMinus();
 	// Streulicht im Schnee: Licht laeuft ueber die Schattengrenze und schimmert gegen die Sonne
@@ -147,7 +149,7 @@ function makeSnowMaterial() {
 	const through = pow( max( dot( V.negate(), U.sun ), 0 ), 5 );
 	const lit = varying( attribute( 'aSun', 'float' ) );
 	const sss = vec3( 0.36, 0.40, 0.56 ).mul( wrap.mul( 0.34 ) ).add( vec3( 1, 0.66, 0.42 ).mul( through.mul( 0.22 ) ) );
-	m.emissiveNode = sss.add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit );
+	m.emissiveNode = sss.add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() );
 	m.receivedShadowNode = Fn( ( [ sh ] ) => sh.mul( riderShadow() ).mul( lit ) );
 	return m;
 }

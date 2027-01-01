@@ -1,5 +1,5 @@
 const ui = id => document.getElementById( id );
-const state = { run: null, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0, arms: 1 };
+const state = { run: null, s: RUN0, v: 0, lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: 0, paused: false, bot: false, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3( 0, 0, - 5 ), last: null, fade: 1, shake: 0, airT: 0 };
 const view = { yaw: 0, pitch: 0, zoom: 1, pos: V3(), look: V3(), dir: V3( 0, - 0.4, - 1 ).normalize(), roll: 0, drop: 0, ready: false };
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.12, 9000 );
 
@@ -28,7 +28,7 @@ function syncState( dt ) {
 		rider.quaternion.multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 1, 0 ), spin ) ).multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 0, 1 ), - roll ) );
 		rider.position.addScaledVector( st.up, 0.26 * st.fall ).sub( V3( 0, 0.62 * st.fall, 0 ).applyQuaternion( rider.quaternion ) ).addScaledVector( st.up, 0.06 * st.fall );
 	}
-	const P = solvePose( { lean: st.lean * ( 1 - st.fall ), tuck: st.tuck, comp: st.comp, t: st.t, air: st.air, fall: st.fall, airT: st.airT, arms: st.arms } ); P.tuck = st.tuck; P.leanV = st.lean * ( 1 - st.fall ); applyPose( P ); rider.updateMatrixWorld( true );
+	const P = solvePose( { lean: st.lean * ( 1 - st.fall ), tuck: st.tuck, comp: st.comp, t: st.t, air: st.air, fall: st.fall, airT: st.airT } ); P.tuck = st.tuck; P.leanV = st.lean * ( 1 - st.fall ); applyPose( P ); rider.updateMatrixWorld( true );
 
 	// Spuren
 	const al = Math.abs( st.lean ), sl = Math.abs( p.slip ), foot = [ P.footL, P.footR ].map( f => f.clone().add( V3( 0, 0, 0.25 ) ).applyMatrix4( rider.matrixWorld ) ), outer = st.lean > 0 ? 0 : 1, down = ! p.air;
@@ -140,11 +140,15 @@ async function start() {
 	el.addEventListener( 'pointermove', e => { if ( ! state.paused ) return; const p = pts.get( e.pointerId ); if ( ! p ) return; const dx = e.clientX - p[ 0 ], dy = e.clientY - p[ 1 ]; p[ 0 ] = e.clientX; p[ 1 ] = e.clientY; if ( pts.size === 1 ) { view.yaw -= dx * 0.006; view.pitch = clampN( view.pitch + dy * 0.004, - 0.5, 1.1 ); } else if ( pts.size === 2 ) { const [ a, b ] = [ ...pts.values() ], d = Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ); if ( pinch ) view.zoom = clampN( view.zoom * pinch / d, 0.35, 3 ); pinch = d; } } );
 	for ( const t of [ 'pointerup', 'pointercancel' ] ) el.addEventListener( t, e => { pts.delete( e.pointerId ); pinch = 0; } );
 	el.addEventListener( 'wheel', e => { e.preventDefault(); view.zoom = clampN( view.zoom * Math.exp( e.deltaY * 0.001 ), 0.35, 3 ); }, { passive: false } );
-	const pause = on => { state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
+	const pause = on => { state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); document.body.classList.remove( 'showpad' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
 	const resetView = () => { view.yaw = view.pitch = 0; view.zoom = 1; };
 	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); };
 	let fit = 0; ui( 'outfit' ).onclick = () => { fit = ( fit + 1 ) % OUTFITS.length; setOutfit( fit ); ui( 'outfit' ).textContent = 'Outfit: ' + OUTFITS[ fit ].name; };
-	ui( 'arms' ).onclick = () => { state.arms = ( state.arms + 1 ) % ARMS.length; ui( 'arms' ).textContent = 'Arme im Sprung: ' + ARMS[ state.arms ][ 0 ]; };
+	// Tastenstil: wechselbar, wird gemerkt (falls der Browser das Speichern erlaubt)
+	const store = { get: k => { try { return localStorage.getItem( k ); } catch { return null; } }, set: ( k, v ) => { try { localStorage.setItem( k, v ); } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } } };
+	let padStyle = + ( store.get( 'ski.tasten' ) ?? 1 ); if ( ! PADS[ padStyle ] ) padStyle = 1;
+	const drawPad = () => { ui( 'pad' ).className = 's' + padStyle; ui( 'pad' ).innerHTML = padHTML( padStyle ); ui( 'padStyle' ).textContent = 'Tasten: ' + PADS[ padStyle ]; }; drawPad();
+	ui( 'padStyle' ).onclick = () => { padStyle = ( padStyle + 1 ) % PADS.length; store.set( 'ski.tasten', padStyle ); drawPad(); document.body.classList.add( 'showpad' ); };
 	addEventListener( 'keydown', e => { const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
 	addEventListener( 'keyup', e => release( e.code ) ); addEventListener( 'blur', () => { for ( const k in held ) held[ k ].clear(); } );
 	// Touch: ein Finger darf von links nach rechts rutschen, mehrere Finger gleichzeitig

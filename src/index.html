@@ -24,17 +24,25 @@ button:focus-visible { outline: 3px solid #ffb27a; outline-offset: 2px; }
 #pause { position: fixed; top: max(44px, calc(env(safe-area-inset-top) + 28px)); left: max(18px, env(safe-area-inset-left)); width: 48px; height: 48px; display: grid; place-content: center; }
 svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 #pause svg { width: 24px; }
-#pad { position: fixed; inset: auto 0 0 0; display: none; justify-content: space-between; align-items: flex-end; padding: 0 max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.touch #pad { display: flex; }
-#pad div { display: flex; gap: 10px; }
-#pad button { --s: clamp(70px, 20vmin, 118px); pointer-events: auto; touch-action: none; width: var(--s); height: var(--s); border-radius: 50%; background: #101a3873; border: 2px solid #ffffff59; display: grid; place-content: center; justify-items: center; gap: 2px; font-size: 14px; font-weight: 600; }
-#pad button.on { background: #ff7a1ad9; border-color: #fff; }
+#pad { position: fixed; inset: 0; display: none; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; --u: clamp(.68px, calc(100vmin / 760), 1px); }
+.touch #pad { display: block; }
+#pad svg { position: absolute; bottom: 0; width: calc(330 * var(--u)); height: calc(330 * var(--u)); overflow: visible; stroke: none; }
+#pad .l { left: 0; } #pad .r { right: 0; }
+#pad:not(.s0) .l { left: calc(env(safe-area-inset-left) * .5); } #pad:not(.s0) .r { right: calc(env(safe-area-inset-right) * .5); }
+.key { touch-action: none; }
+.key .body { fill: url(#glas); pointer-events: auto; }
+.key .press { fill: #fff; opacity: 0; transition: opacity .1s; }
+.key .rim { fill: none; stroke: #fff; stroke-opacity: .72; stroke-width: 1.4; }
+.key .ico { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #14224b99); transition: stroke .1s; }
+.key.on .press { opacity: .95; } .key.on .ico { stroke: #16244e; filter: none; } .key.on .rim { stroke-opacity: 1; }
+body:not(.touch) #padStyle { display: none; }
 #hint { position: fixed; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; font-size: 19px; font-weight: 600; text-shadow: 0 1px 10px #0b1330; transition: opacity .6s; padding: 0 20px; }
 #hint.gone, .paused #hint, .bench #hint { opacity: 0; }
 .touch .keys, body:not(.touch) .fingers { display: none; }
-#menu { position: fixed; inset: 0; display: none; place-content: center; justify-items: stretch; gap: 10px; pointer-events: none; padding: 20px; }
+#menu { z-index: 2; position: fixed; inset: 0; display: none; place-content: center; justify-items: stretch; gap: 10px; pointer-events: none; padding: 20px; }
 .paused #menu { display: grid; }
-.paused :is(#pad, #pause, #hud), .bench :is(#pad, #pause) { display: none; }
+.paused:not(.showpad) #pad, .paused :is(#pause, #hud), .bench :is(#pad, #pause) { display: none; }
+.paused #pad .body { pointer-events: none; }
 #menu button { pointer-events: auto; min-height: 52px; min-width: 240px; padding: 0 20px; background: #101a38d9; }
 #menu #resume { background: #ff7a1a; color: #1c0f02; font-weight: 700; }
 #menu p { margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 6px #0b1330; }
@@ -65,10 +73,10 @@ body:not(.ready) :is(#hud, #pad, #fps, #pause, #hint) { visibility: hidden; }
 <div id="hud"><b id="speed">0</b>km/h</div>
 <div id="fps"></div>
 <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-<div id="hint"><span class="fingers">Halte ◀ oder ▶ zum Carven</span><span class="keys">Pfeile oder A/D: Carven · S: Hocke · Leertaste: Sprung · R: Neustart · Esc: Pause</span></div>
+<div id="hint"><span class="fingers">Unten halten: links und rechts carven<br>Bogen darüber: links Hocke, rechts Sprung</span><span class="keys">Pfeile oder A/D: Carven · S: Hocke · Leertaste: Sprung · R: Neustart · Esc: Pause</span></div>
 <div id="benchNow"></div>
-<div id="pad"><div><button data-act="left" aria-label="Links"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><button data-act="right" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button></div><div><button data-act="tuck">Hocke</button><button data-act="jump">Sprung</button></div></div>
-<div id="menu"><button id="resume">Weiterfahren</button><button id="restart">Neustart</button><button id="outfit">Outfit: Blau</button><button id="arms">Arme im Sprung: Kreisen</button><button id="bench">Leistungstest (25 s)</button><p>In der Pause: ziehen dreht die Kamera, zwei Finger zoomen</p><pre id="result"></pre></div>
+<div id="pad"></div>
+<div id="menu"><button id="resume">Weiterfahren</button><button id="restart">Neustart</button><button id="outfit">Outfit: Blau</button><button id="padStyle">Tasten: Schwebend</button><button id="bench">Leistungstest (25 s)</button><p>In der Pause: ziehen dreht die Kamera, zwei Finger zoomen</p><pre id="result"></pre></div>
 <div id="load"><h1>Abendfahrt</h1><p id="loadText">Wird geladen</p></div>
 <!-- Himmel: rocky_ridge_puresky von Poly Haven, CC0 -->
 <script type="text/plain" id="envData">%ENV%</script>

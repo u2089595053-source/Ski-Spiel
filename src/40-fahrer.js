@@ -9,14 +9,9 @@ function twoBone( a, c, l1, l2, hint ) { // Gelenk zwischen a und c
 	return a.clone().addScaledVector( d, x ).addScaledVector( p, h );
 }
 // Alle Gelenke aus wenigen Groessen: lean (Kurvenlage, + = rechts), tuck 0..1, comp (Federn), t (Zeit)
-// Ausgleichen in der Luft, nur Haltung: [seitlich, hoch, nach hinten] in Metern je Hand. Entwuerfe zur Auswahl
-const ARMS = [
-	[ 'Aus', () => [ 0, 0, 0 ] ],
-	[ 'Kreisen', ( sd, t ) => { const w = t * 8.2 + ( sd > 0 ? 0 : 2.4 ); return [ 0.02 + 0.075 * Math.cos( w ), 0.02 + 0.12 * Math.sin( w ), 0.08 * Math.cos( w ) ]; } ],
-	[ 'Waage', ( sd, t ) => { const w = t * 5.6; return [ 0.10, - 0.02 + sd * 0.17 * Math.sin( w ), - 0.10 ]; } ],
-	[ 'Ein Arm', ( sd, t ) => { const w = t * 7.4; return sd > 0 ? [ 0.03 + 0.10 * Math.cos( w ), 0.07 + 0.17 * Math.sin( w ), 0.12 * Math.cos( w ) ] : [ 0.06, - 0.12 - 0.02 * Math.sin( w ), - 0.05 ]; } ]
-];
-function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, air = 0, fall = 0, airT = 0, arms = 0, bind = false } ) {
+// Ausgleichen in der Luft: kleine, versetzte Armkreise. Nur Haltung, keine Physik. [seitlich, hoch, nach hinten] in Metern
+const balance = ( sd, t ) => { const w = t * 7.4 + ( sd > 0 ? 0 : 2.4 ); return [ 0.01 + 0.045 * Math.cos( w ), 0.01 + 0.075 * Math.sin( w ), 0.05 * Math.cos( w ) ]; };
+function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, air = 0, fall = 0, airT = 0, bind = false } ) {
 	const al = Math.abs( lean ), sg = Math.sign( lean ) || 1, P = {};
 	const st = bind ? 0.20 : lerp( 0.17, 0.155, tuck ) + 0.05 * al, lead = ( bind ? 0 : 0.11 ) * clampN( lean * 1.6, - 1, 1 );
 	P.footL = V3( - st, 0, - lead * 0.5 - 0.02 ); P.footR = V3( st, 0, lead * 0.5 - 0.02 );
@@ -44,7 +39,7 @@ function solvePose( { lean = 0, tuck = 0, comp = 0, t = 0, air = 0, fall = 0, ai
 		const inner = sd === sg ? al : 0, outer = sd === sg ? 0 : al, sway = Math.sin( t * 2.3 + sd ) * 0.012;
 		const carve = P.chest.clone().addScaledVector( P.chestX, sd * ( 0.44 + 0.05 * inner + 0.10 * outer ) ).addScaledVector( cu, - 0.20 - 0.02 * outer + 0.07 * inner + sway ).add( V3( 0, 0, - 0.27 ) );
 		carve.addScaledVector( P.chestX, sd * 0.07 * air ).addScaledVector( cu, 0.17 * air + fall * ( 0.28 * Math.sin( t * 11 + sd * 1.7 ) + 0.1 ) ).add( V3( 0, 0, 0.16 * air + fall * 0.35 * Math.sin( t * 9 + sd ) ) );
-		const [ ax, ay, az ] = ARMS[ arms ][ 1 ]( sd, airT ); carve.addScaledVector( P.chestX, sd * ax * air ).addScaledVector( cu, ay * air ).add( V3( 0, 0, az * air ) );
+		const [ ax, ay, az ] = balance( sd, airT ); carve.addScaledVector( P.chestX, sd * ax * air ).addScaledVector( cu, ay * air ).add( V3( 0, 0, az * air ) );
 		const tk = P.chest.clone().add( V3( sd * 0.085, - 0.10 + sway * 0.4, - 0.40 ) );
 		return carve.lerp( tk, tuck );
 	};

@@ -42,19 +42,19 @@ const spray = ( () => {
 // ---------- Nachbearbeitung ----------
 const prevVP = uniform( new THREE.Matrix4() ), camWorld = uniform( new THREE.Matrix4() ), projInv = uniform( new THREE.Matrix4() ), blurAmount = uniform( 1 );
 function makePipeline( renderer, camera ) {
-	const sp = pass( scene, camera, { samples: 4 } ), colT = sp.getTextureNode( 'output' ), depT = sp.getTextureNode( 'depth' ), suv = screenUV;
+	const sp = pass( scene, camera, { samples: 4 } ); sp.setMRT( mrt( { output: vec4( squeeze( output.rgb.max( 0 ) ), output.a ) } ) ); const colT = sp.getTextureNode( 'output' ), depT = sp.getTextureNode( 'depth' ), suv = screenUV;
 	const blurred = Fn( () => {
 		const vp = getViewPosition( suv, depT.sample( suv ).r, projInv ), w = camWorld.mul( vec4( vp, 1 ) ).xyz;
 		const pc = prevVP.mul( vec4( w, 1 ) ), pUV = getScreenPositionFromClip( pc );
-		// Fahrer bleibt scharf, alles andere zieht nach
-		const rel = w.sub( U.rider ), keep = smoothstep( 1.6, 2.6, length( rel.sub( vec3( 0, 0.7, 0 ) ) ) );
+		// Fahrer (Alpha 0) bleibt scharf und faerbt nicht auf den Schnee ab
+		const own = colT.sample( suv ).a, keep = own.mul( smoothstep( 0.4, 2.4, length( w.sub( U.rider ) ) ).mul( 0.75 ).add( 0.25 ) );
 		const v = suv.sub( pUV ).mul( blurAmount ).mul( keep ).toVar(), l = length( v ); v.mulAssign( min( float( 0.055 ).div( l.max( 1e-5 ) ), 1 ) );
 		const j = fract( sin( dot( suv, vec2( 1271.9, 3117.7 ) ) ).mul( 4375.5 ) ).sub( 0.5 );
-		let c = vec3( 0 ), n = MOBILE ? 7 : 9;
-		for ( let i = 0; i < n; i ++ ) c = c.add( min( colT.sample( suv.sub( v.mul( float( i ).add( j ).div( n - 1 ) ) ).clamp( 0.001, 0.999 ) ).rgb, vec3( 12 ) ) );
-		return vec4( c.div( n ), 1 );
+		const sum = vec4( colT.sample( suv ).rgb, 1 ).mul( 0.35 ).toVar(), n = MOBILE ? 7 : 9;
+		for ( let i = 0; i < n; i ++ ) { const t = colT.sample( suv.sub( v.mul( float( i ).add( j ).div( n - 1 ) ) ).clamp( 0.001, 0.999 ) ), g = mix( float( 1 ), t.a, own ); sum.addAssign( vec4( t.rgb, 1 ).mul( g ) ); }
+		return vec4( unsqueeze( sum.rgb.div( sum.a ) ), 1 );
 	} )();
-	const glow = bloom( colT.min( 14 ), 0.11, 0.5, 4.5 );
+	const glow = bloom( vec4( unsqueeze( colT.rgb ).min( 14 ), 1 ), 0.11, 0.5, 4.5 );
 	const graded = Fn( () => {
 		const c = blurred.rgb.add( glow.rgb ).toVar(), q = suv.sub( 0.5 );
 		c.mulAssign( dot( q, q ).mul( 0.55 ).oneMinus() );
@@ -64,5 +64,7 @@ function makePipeline( renderer, camera ) {
 		t.assign( mix( t, t.mul( t ).mul( t.mul( - 2 ).add( 3 ) ), 0.20 ) );
 		return vec4( t.clamp( 0, 1 ), 1 );
 	} )();
-	const pl = new THREE.RenderPipeline( renderer, graded ); pl.outputColorTransform = false; return pl;
+	// Szene in variabler Aufloesung, danach scharf auf Bildschirmgroesse hochgerechnet
+	const low = rtt( graded, null, null, { type: THREE.UnsignedByteType, depthBuffer: false } ), pl = new THREE.RenderPipeline( renderer, fsr1( low, 0.9 ) ); pl.outputColorTransform = false;
+	pl.setScale = k => { sp.setResolutionScale( k ); low.setResolutionScale( k ); glow.setResolutionScale( k * 0.5 ); }; return pl;
 }

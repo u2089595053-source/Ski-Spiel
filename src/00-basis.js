@@ -4,9 +4,10 @@ import {
 	dot, normalize, length, max, min, abs, pow, exp, sin, cos, fract, floor, sqrt, sign, select,
 	positionWorld, positionGeometry, positionLocal, normalWorld, normalGeometry, cameraPosition, cameraViewMatrix,
 	cameraProjectionMatrix, pass, screenUV, renderOutput, frontFacing, getViewPosition,
-	getScreenPositionFromClip, fwidth, log2, atan, asin, fog
+	getScreenPositionFromClip, fwidth, log2, atan, asin, fog, mrt, output, rtt
 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 // WGSL verbietet smoothstep mit vertauschten Grenzen, daher eigene Fassung
@@ -69,7 +70,7 @@ function makeNoiseTexture( N = 512 ) {
 }
 function finishTexture( t, srgb = false ) {
 	t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-	t.generateMipmaps = true; t.anisotropy = 8; if ( srgb ) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+	t.generateMipmaps = true; t.anisotropy = MOBILE ? 3 : 8; if ( srgb ) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 function canvas( w, h ) { const c = document.createElement( 'canvas' ); c.width = w; c.height = h; return [ c, c.getContext( '2d', { willReadFrequently: true } ) ]; }
 
@@ -89,3 +90,7 @@ const hazeColor = Fn( ( [ dir ] ) => {
 		.add( vec3( 2.0, 1.05, 0.5 ).mul( pow( s, 9 ).mul( 0.9 ) ) );
 } );
 const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( - 0.00013 ) ).oneMinus().mul( 0.86 ) ); };
+
+// Farben werden vor dem Zusammenfassen der 4 Messpunkte gestaucht. Sonst ueberstrahlt heller Schnee die Kantenglaettung.
+const squeeze = c => c.div( max( c.r, max( c.g, c.b ) ).add( 1 ) );
+const unsqueeze = c => c.div( max( c.r, max( c.g, c.b ) ).min( 0.985 ).oneMinus() );

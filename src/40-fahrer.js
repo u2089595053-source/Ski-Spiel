@@ -64,8 +64,12 @@ function capsule( p, a, b, r1, r2 ) {
 }
 // Oberflaeche aus Distanzfeld (Surface Nets)
 function meshSDF( f, lo, hi, st ) {
-	const nx = Math.ceil( ( hi.x - lo.x ) / st ), ny = Math.ceil( ( hi.y - lo.y ) / st ), nz = Math.ceil( ( hi.z - lo.z ) / st ), D = new Float32Array( nx * ny * nz ), p = V3(), id = ( i, j, k ) => ( k * ny + j ) * nx + i;
-	for ( let k = 0; k < nz; k ++ ) for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++ ) D[ id( i, j, k ) ] = f( p.set( lo.x + i * st, lo.y + j * st, lo.z + k * st ) );
+	const nx = Math.ceil( ( hi.x - lo.x ) / st ), ny = Math.ceil( ( hi.y - lo.y ) / st ), nz = Math.ceil( ( hi.z - lo.z ) / st ), D = new Float32Array( nx * ny * nz ), p = V3(), id = ( i, j, k ) => ( k * ny + j ) * nx + i, Q = 4;
+	// Bloecke weit weg von der Oberflaeche ueberspringen
+	for ( let K = 0; K < nz; K += Q ) for ( let J = 0; J < ny; J += Q ) for ( let I = 0; I < nx; I += Q ) {
+		const c = f( p.set( lo.x + ( I + 1.5 ) * st, lo.y + ( J + 1.5 ) * st, lo.z + ( K + 1.5 ) * st ) ), far = Math.abs( c ) > st * 5;
+		for ( let k = K; k < Math.min( nz, K + Q ); k ++ ) for ( let j = J; j < Math.min( ny, J + Q ); j ++ ) for ( let i = I; i < Math.min( nx, I + Q ); i ++ ) D[ id( i, j, k ) ] = far ? c : f( p.set( lo.x + i * st, lo.y + j * st, lo.z + k * st ) );
+	}
 	const vi = new Int32Array( D.length ).fill( - 1 ), pos = [], nor = [], idx = [];
 	for ( let k = 0; k < nz - 1; k ++ ) for ( let j = 0; j < ny - 1; j ++ ) for ( let i = 0; i < nx - 1; i ++ ) {
 		let n = 0, x = 0, y = 0, z = 0;
@@ -86,13 +90,20 @@ function meshSDF( f, lo, hi, st ) {
 	const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( nor, 3 ) ); g.setIndex( idx ); return g;
 }
 
-const SUIT = { a: uniform( new THREE.Color( 0x0b1a3a ) ), b: uniform( new THREE.Color( 0xc8141c ) ), c: uniform( new THREE.Color( 0xf1f3f5 ) ) };
+// Outfits: a Anzug, b Akzent, c helle Flaechen, bib Startnummer-Trikot, num Ziffer, hat Muetze, pom Bommel
+const OUTFITS = [
+	{ name: 'Blau', a: 0x0b52e0, b: 0xff7a1a, c: 0xf2f5f8, bib: 0xf2f5f8, num: 0x0b1f5c, hat: 0xd4121c, pom: 0xffffff, gear: 0xff7a1a },
+	{ name: 'All Black', a: 0x111216, b: 0x24262c, c: 0x1a1b20, bib: 0x17181c, num: 0xd9dce2, hat: 0x0e0f12, pom: 0x1d1f24, gear: 0x141519 },
+	{ name: 'Rot', a: 0xc8141c, b: 0x0b1a3a, c: 0xf2f3f5, bib: 0xf2f3f5, num: 0x10131a, hat: 0xd4121c, pom: 0xffffff, gear: 0xc8141c }
+];
+const SUIT = Object.fromEntries( [ 'a', 'b', 'c', 'bib', 'num', 'hat', 'pom', 'gear' ].map( k => [ k, uniform( new THREE.Color( OUTFITS[ 0 ][ k ] ) ) ] ) );
+function setOutfit( i ) { for ( const k in SUIT ) SUIT[ k ].value.setHex( OUTFITS[ i ][ k ] ); }
 
 function makeBibTexture() {
-	const [ c, g ] = canvas( 256, 256 ); g.fillStyle = '#f2f3f4'; g.fillRect( 0, 0, 256, 256 );
-	g.fillStyle = '#c8141c'; g.fillRect( 0, 0, 256, 34 ); g.fillRect( 0, 226, 256, 30 ); g.fillStyle = '#fff'; g.font = '700 21px Arial, sans-serif'; g.textAlign = 'center'; g.fillText( 'ABENDFAHRT', 128, 25 );
-	g.fillStyle = '#10131a'; g.font = '900 172px "Arial Black", Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText( '7', 128, 138 );
-	const t = new THREE.CanvasTexture( c ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+	const [ c, g ] = canvas( 512, 512 ); g.fillStyle = '#000'; g.fillRect( 0, 0, 512, 512 ); g.fillStyle = '#0f0'; g.fillRect( 0, 0, 512, 62 ); g.fillRect( 0, 470, 512, 42 );
+	g.fillStyle = '#f00'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 330px "Arial Black", "Avenir Next", Arial, sans-serif'; g.fillText( '7', 256, 282 );
+	g.fillStyle = '#00f'; g.font = '800 40px "Avenir Next", Arial, sans-serif'; g.fillText( 'ABENDFAHRT', 256, 34 );
+	const t = new THREE.CanvasTexture( c ); t.anisotropy = 8; return t;
 }
 
 const rider = new THREE.Group(), riderParts = {};
@@ -104,49 +115,67 @@ function buildRider() {
 		pre[ s ] = { glute: hp.clone().add( V3( sd * 0.012, 0.005, 0.055 ) ), hp, kn, an, calf: at( kn, an, 0.30 ).add( V3( 0, 0, 0.028 ) ), quad: at( hp, kn, 0.42 ).add( V3( sd * 0.012, 0.018, - 0.02 ) ), sh, el, ha, delt: sh.clone().addScaledVector( B.chestX, sd * 0.022 ), fa: at( el, ha, 0.28 ) };
 	}
 	const waist = at( B.hip, B.chest, 0.45 ), back = V3( 0, 0.5, 0.8 ).normalize(), ribs = at( B.hip, B.chest, 0.74 ), latL = at( B.chest, B.hip, 0.24 ).addScaledVector( B.chestX, - 0.10 ), latR = at( B.chest, B.hip, 0.24 ).addScaledVector( B.chestX, 0.10 );
+	const nL = at( B.neck, B.chest, 0.2 ), trL = at( B.chest, B.shL, 0.72 ).addScaledVector( B.spine, 0.012 ), trR = at( B.chest, B.shR, 0.72 ).addScaledVector( B.spine, 0.012 ), colTop = B.neck.clone().addScaledVector( B.headUp, 0.022 ), colLow = B.neck.clone().addScaledVector( B.headUp, - 0.012 );
+	const chA = B.chest.clone().addScaledVector( B.chestX, - 0.115 ), chB = B.chest.clone().addScaledVector( B.chestX, 0.115 ), nTop = B.neck.clone().addScaledVector( B.headUp, 0.05 ), rearDir = V3( 0, 0, 1 ).addScaledVector( B.spine, - B.spine.z ).normalize(), rel = V3();
+	for ( const q of [ pre.L, pre.R ] ) { q.cap = q.kn.clone().add( V3( 0, 0.004, - 0.014 ) ); q.w1 = at( q.el, q.ha, 0.80 ); q.w2 = at( q.el, q.ha, 0.97 ); q.tri = at( q.sh, q.el, 0.42 ).add( V3( 0, 0.004, 0.014 ) ); q.ham = at( q.hp, q.kn, 0.45 ).add( V3( 0, - 0.01, 0.026 ) ); }
 	const bodySDF = p => {
-		let d = C( p, B.hipL, B.hipR, 0.108, 0.108 );
-		d = smin( d, C( p, B.hip, waist, 0.122, 0.118 ), 0.07 ); d = smin( d, C( p, waist, ribs, 0.118, 0.132 ), 0.07 );
-		d = smin( d, C( p, latL, latR, 0.108, 0.108 ), 0.07 ); d = smin( d, C( p, B.chest.clone().addScaledVector( B.chestX, - 0.12 ), B.chest.clone().addScaledVector( B.chestX, 0.12 ), 0.083, 0.083 ), 0.07 );
-		d = smin( d, C( p, B.chest, B.neck.clone().addScaledVector( B.headUp, 0.05 ), 0.07, 0.056 ), 0.06 );
+		let d = C( p, B.hipL, B.hipR, 0.092, 0.092 );
+		d = smin( d, C( p, B.hip, waist, 0.106, 0.108 ), 0.07 ); d = smin( d, C( p, waist, ribs, 0.108, 0.128 ), 0.07 );
+		d = smin( d, C( p, latL, latR, 0.108, 0.108 ), 0.07 ); d = smin( d, C( p, chA, chB, 0.082, 0.082 ), 0.07 );
+		d = smin( d, C( p, B.chest, nTop, 0.066, 0.053 ), 0.05 ); d = smin( d, Math.min( C( p, nL, trL, 0.050, 0.046 ), C( p, nL, trR, 0.050, 0.046 ) ), 0.06 );
+		// Trikotsaum steht leicht ab, Rueckgrat und Schulterblaetter zeichnen sich ab
+		rel.copy( p ).sub( B.hip ); const su = rel.dot( B.spine ) / SPINE, rx = rel.x, rear = sstep( 0.02, 0.10, rel.dot( rearDir ) );
+		d -= 0.0065 * sstep( 0.18, 0.205, su ) * ( 1 - sstep( 1.02, 1.10, su ) ) * ( 1 - sstep( 0.15, 0.19, Math.abs( rx ) ) );
+		d += rear * ( 0.0075 * Math.exp( - ( ( rx / 0.020 ) ** 2 ) ) * sstep( 0.1, 0.35, su ) * ( 1 - sstep( 0.95, 1.1, su ) ) - 0.007 * Math.exp( - ( ( ( Math.abs( rx ) - 0.085 ) / 0.035 ) ** 2 ) - ( ( su - 0.82 ) / 0.13 ) ** 2 ) );
+		d = smin( d, C( p, colLow, colTop, 0.066, 0.061 ), 0.012 );
 		for ( const q of [ pre.L, pre.R ] ) {
-			let l = C( p, q.hp, q.kn, 0.100, 0.062 ); l = smin( l, C( p, q.quad, q.quad, 0.088, 0.088 ), 0.06 ); l = smin( l, C( p, q.glute, q.glute, 0.099, 0.099 ), 0.06 );
-			l = smin( l, C( p, q.kn, q.an, 0.058, 0.047 ), 0.035 ); l = smin( l, C( p, q.calf, q.calf, 0.060, 0.060 ), 0.05 ); d = smin( d, l, 0.045 );
-			let a = C( p, q.delt, q.el, 0.064, 0.045 ); a = smin( a, C( p, q.el, q.ha, 0.043, 0.033 ), 0.03 ); a = smin( a, C( p, q.fa, q.fa, 0.045, 0.045 ), 0.04 ); d = smin( d, a, 0.05 );
+			let l = C( p, q.hp, q.kn, 0.087, 0.060 ); l = smin( l, C( p, q.quad, q.quad, 0.079, 0.079 ), 0.06 ); l = smin( l, C( p, q.glute, q.glute, 0.087, 0.087 ), 0.06 );
+			l = smin( l, C( p, q.ham, q.ham, 0.071, 0.071 ), 0.05 ); l = smin( l, C( p, q.kn, q.an, 0.055, 0.046 ), 0.035 ); l = smin( l, C( p, q.cap, q.cap, 0.057, 0.057 ), 0.02 ); l = smin( l, C( p, q.calf, q.calf, 0.060, 0.060 ), 0.05 ); d = smin( d, l, 0.045 );
+			let a = C( p, q.delt, q.el, 0.064, 0.045 ); a = smin( a, C( p, q.el, q.ha, 0.043, 0.033 ), 0.03 ); a = smin( a, C( p, q.tri, q.tri, 0.050, 0.050 ), 0.04 ); a = smin( a, C( p, q.fa, q.fa, 0.044, 0.044 ), 0.04 ); a = smin( a, C( p, q.w1, q.w2, 0.041, 0.042 ), 0.010 ); d = smin( d, a, 0.05 );
 		}
 		return d;
 	};
-	const geo = meshSDF( bodySDF, V3( - 0.80, 0.04, - 0.85 ), V3( 0.80, 1.60, 0.42 ), 0.0165 );
+	const geo = meshSDF( bodySDF, V3( - 0.80, 0.04, - 0.85 ), V3( 0.80, 1.60, 0.42 ), MOBILE ? 0.0115 : 0.0098 );
 	// Gewichte: Abstand zu jedem Knochen
-	const segs = BONES.map( ( [ n, a, b ] ) => n === 'pelvis' ? [ B.hip, at( B.hip, B.chest, 0.18 ), 0.12 ] : n === 'chest' ? [ at( B.hip, B.chest, 0.62 ), B.neck, 0.12 ] : [ a( B ), b( B ), n.startsWith( 'th' ) ? 0.085 : n.startsWith( 'sh' ) ? 0.052 : 0.042 ] );
-	const pos = geo.attributes.position, sI = [], sW = [], zone = [], p = V3();
+	const segs = BONES.map( ( [ n, a, b ] ) => n === 'pelvis' ? [ B.hip, at( B.hip, B.chest, 0.18 ), 0.12 ] : n === 'chest' ? [ at( B.hip, B.chest, 0.62 ), B.neck, 0.12 ] : [ a( B ), b( B ), n.startsWith( 'th' ) ? 0.076 : n.startsWith( 'sh' ) ? 0.052 : 0.042 ] );
+	const pos = geo.attributes.position, sI = [], sW = [], zone = [], band = [], p = V3(), ax1 = V3(), rad = V3(), out1 = V3(), crs = V3();
+	// Lage rund um Arm/Bein: Querabstand zur Streifenmitte (m) und ob die Seite nach aussen zeigt
+	const dorsal = B.chestX.clone().cross( B.spine ).normalize(); if ( dorsal.y + dorsal.z < 0 ) dorsal.negate();
+	const limb = ( a, b, out, x ) => { ax1.copy( b ).sub( a ); const t = clampN( rad.copy( x ).sub( a ).dot( ax1 ) / ax1.lengthSq(), 0, 1 ); rad.addScaledVector( ax1, - t ); ax1.normalize(); out1.copy( out ).addScaledVector( ax1, - out.dot( ax1 ) ).normalize(); crs.crossVectors( ax1, out1 ); return [ rad.dot( crs ), rad.dot( out1 ) ]; };
 	for ( let i = 0; i < pos.count; i ++ ) {
-		p.fromBufferAttribute( pos, i ); const w = segs.map( ( [ a, b, r ], k ) => [ Math.exp( - Math.max( capsule( p, a, b, r, r ), - 0.004 ) / 0.017 ), k ] );
+		p.fromBufferAttribute( pos, i ); const w = segs.map( ( [ a, b, r ], k ) => [ Math.exp( - Math.max( capsule( p, a, b, r, r ), - 0.004 ) / 0.022 ), k ] );
 		const leg = Math.max( w[ 2 ][ 0 ], w[ 3 ][ 0 ], w[ 4 ][ 0 ], w[ 5 ][ 0 ] ), arm = Math.max( ...w.slice( 6 ).map( q => q[ 0 ] ) ), tor = Math.max( w[ 0 ][ 0 ], w[ 1 ][ 0 ] );
 		const top = w.slice().sort( ( a, b ) => b[ 0 ] - a[ 0 ] ).slice( 0, 4 ), n = top.reduce( ( a, b ) => a + b[ 0 ], 0 ); for ( const [ v, k ] of top ) { sI.push( k ); sW.push( v / n ); }
 		const rel = p.clone().sub( B.hip ), su = rel.dot( B.spine ) / SPINE;
 		const lg = p.x < 0 ? pre.L : pre.R, kneeY = lg.kn.y, legT = p.y > kneeY ? clampN( ( lg.hp.y - p.y ) / ( lg.hp.y - kneeY ), 0, 1 ) : 1 + clampN( ( kneeY - p.y ) / ( kneeY - lg.an.y ), 0, 1 );
-		zone.push( su, arm / ( arm + tor + 1e-6 ), leg / ( leg + tor + arm + 1e-6 ), legT );
+		const ar = p.x < 0 ? pre.L : pre.R, sdv = V3( Math.sign( p.x ), 0, 0 ); let bn;
+		if ( arm > leg ) { const kU = capsule( p, ar.sh, ar.el, 0, 0 ), kF = capsule( p, ar.el, ar.ha, 0, 0 ), f = sstep( - 0.03, 0.03, kU - kF ), u = limb( ar.sh, ar.el, dorsal, p ), v = limb( ar.el, ar.ha, dorsal, p ); bn = [ lerp( u[ 0 ], v[ 0 ], f ), lerp( u[ 1 ], v[ 1 ], f ) ]; } else { const f = sstep( 0.04, - 0.04, p.y - kneeY ), u = limb( lg.hp, lg.kn, sdv, p ), v = limb( lg.kn, lg.an, sdv, p ); bn = [ lerp( u[ 0 ], v[ 0 ], f ), lerp( u[ 1 ], v[ 1 ], f ) ]; }
+		band.push( ...bn ); zone.push( su, arm / ( arm + tor + 1e-6 ), leg / ( leg + tor + arm + 1e-6 ), legT );
 	}
-	geo.setAttribute( 'skinIndex', new THREE.Uint16BufferAttribute( sI, 4 ) ); geo.setAttribute( 'skinWeight', new THREE.Float32BufferAttribute( sW, 4 ) ); geo.setAttribute( 'aZone', new THREE.Float32BufferAttribute( zone, 4 ) ); geo.setAttribute( 'aRest', geo.attributes.position.clone() ); geo.setAttribute( 'aRestN', geo.attributes.normal.clone() );
+	geo.setAttribute( 'skinIndex', new THREE.Uint16BufferAttribute( sI, 4 ) ); geo.setAttribute( 'skinWeight', new THREE.Float32BufferAttribute( sW, 4 ) ); geo.setAttribute( 'aZone', new THREE.Float32BufferAttribute( zone, 4 ) ); geo.setAttribute( 'aBand', new THREE.Float32BufferAttribute( band, 2 ) ); geo.setAttribute( 'aRest', geo.attributes.position.clone() ); geo.setAttribute( 'aRestN', geo.attributes.normal.clone() );
 
 	const mat = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.48, sheen: 0.25, sheenRoughness: 0.5 } );
 	const z = varying( attribute( 'aZone', 'vec4' ) ), r = varying( attribute( 'aRest', 'vec3' ) ), rn = varying( attribute( 'aRestN', 'vec3' ) );
 	const aa = ( e, x ) => smoothstep( e.sub( fwidth( x ).add( 0.004 ) ), e.add( fwidth( x ).add( 0.004 ) ), x );
 	const torso = aa( float( 0.20 ), z.x ).mul( aa( float( 0.52 ), z.y ).oneMinus() ).mul( aa( float( 0.45 ), z.z ).oneMinus() );
-	const bibUV = vec2( r.x.div( 0.40 ).add( 0.5 ), z.x.sub( 0.20 ).div( 0.86 ) ), bib = mix( SUIT.c, texture( makeBibTexture(), bibUV.clamp( 0.01, 0.99 ) ).rgb, smoothstep( 0.0, 0.2, rn.z.add( rn.y.mul( 0.6 ) ) ) );
-	const seam = smoothstep( 0.010, 0.004, abs( z.x.sub( 0.20 ) ).mul( 0.5 ) ).mul( aa( float( 0.45 ), z.z ).oneMinus() );
-	const shard = N( vec2( r.x.mul( 2.1 ).add( r.z.mul( 1.3 ) ), r.y.mul( 1.1 ) ) ).a, legSide = aa( float( 0.62 ), abs( rn.x ).mul( step( 0, r.x.mul( rn.x ) ) ) );
-	const shinPat = smoothstep( 0.49, 0.515, shard.add( z.w.sub( 1.45 ).mul( 0.42 ) ) );
-	let col = mix( SUIT.a, SUIT.b, legSide.mul( step( z.w, 1.02 ) ).mul( aa( float( 0.25 ), z.z ) ) );
-	col = mix( col, SUIT.c, shinPat.mul( aa( float( 0.5 ), z.z ) ).mul( step( 0.98, z.w ) ) );
-	col = mix( col, mix( SUIT.a, SUIT.b, smoothstep( 0.60, 0.62, z.x ).mul( step( z.y, 0.90 ) ).mul( 0.0 ) ), z.y );
-	col = mix( col, SUIT.b, smoothstep( 0.4, 0.5, z.y ).mul( smoothstep( 0.5, 0.52, rn.y.mul( 0.6 ).add( rn.z.mul( 0.5 ) ).add( 0.35 ) ) ).mul( 0.0 ) );
-	col = mix( col, bib, torso ); col = mix( col, SUIT.b, seam );
+	const bibUV = vec2( r.x.div( 0.40 ).add( 0.5 ), z.x.sub( 0.20 ).div( 0.86 ) ), bt = texture( makeBibTexture(), bibUV.clamp( 0.01, 0.99 ) ), onBack = smoothstep( 0.0, 0.2, rn.z.add( rn.y.mul( 0.6 ) ) );
+	const bib = mix( mix( SUIT.bib, SUIT.b, bt.g ), SUIT.num, bt.r.mul( onBack ) ), bibT = mix( bib, SUIT.c, bt.b.mul( onBack ).mul( 0.95 ) );
+	const ax = abs( r.x ), side = abs( rn.x ).mul( step( 0, r.x.mul( rn.x ) ) );
+	// Lange Seitenstreifen an Bein und Arm, Keil am Schienbein
+	const bd = varying( attribute( 'aBand', 'vec2' ) ), line = ( w, o ) => aa( float( w ), abs( bd.x.sub( o ) ) ).oneMinus().mul( step( 0, bd.y ) );
+	const isArm = aa( float( 0.5 ), z.y ), isLeg = aa( float( 0.5 ), z.z );
+	const start = aa( float( 0.30 ), z.w.sub( abs( bd.x ).mul( 7 ) ) ); // Streifen beginnt spitz unter der Huefte
+	const legStripe = line( 0.022, 0 ).mul( isLeg ).mul( start ), armStripe = line( 0.017, 0 ).mul( isArm ), pin = line( 0.030, 0 ).sub( line( 0.026, 0 ) ).mul( isLeg ).mul( start ).add( line( 0.024, 0 ).sub( line( 0.021, 0 ) ).mul( isArm ) );
+	const wedge = aa( float( 0 ), z.w.sub( 1.18 ).sub( side.mul( 0.55 ) ) ).mul( aa( float( 0.5 ), z.z ) ), thin = aa( float( - 0.07 ), z.w.sub( 1.18 ).sub( side.mul( 0.55 ) ) ).mul( aa( float( 0.5 ), z.z ) );
+	let col = mix( SUIT.a, SUIT.b, legStripe.max( armStripe ) );
+	col = mix( col, SUIT.c, pin.clamp( 0, 1 ) );
+	col = mix( mix( col, SUIT.b, thin ), SUIT.c, wedge );
+	col = mix( col, SUIT.a, aa( float( 1.10 ), z.x ).mul( step( z.y, 0.4 ) ) );
+	col = mix( col, bibT, torso );
 	mat.colorNode = col;
 	// Feine Falten an Gelenken + Stoff
 	const fold = N( vec2( r.x.add( r.z ).mul( 1.3 ), r.y.mul( 3.6 ) ) ), fab = N( r.xy.mul( 9 ) ), bend = smoothstep( 0.35, 0, abs( z.w.sub( 1 ) ) ).add( smoothstep( 0.35, 0, z.x.abs() ) ).min( 1 ).mul( 0.5 ).add( 0.25 );
-	const pert = vec3( fold.r.sub( 0.498 ), fold.g.sub( 0.498 ), fold.r.sub( 0.498 ) ).mul( bend ).mul( 0.75 ).add( vec3( fab.rg.sub( 0.498 ), 0 ).mul( 0.16 ) );
+	const pert = vec3( fold.r.sub( 0.498 ), fold.g.sub( 0.498 ), fold.r.sub( 0.498 ) ).mul( bend ).mul( 0.75 ).add( vec3( fab.rg.sub( 0.498 ), 0 ).mul( 0.05 ) );
 	mat.normalNode = normalize( cameraViewMatrix.mul( vec4( normalize( normalWorld ).add( pert ), 0 ) ).xyz );
 	mat.roughnessNode = mix( float( 0.58 ), float( 0.72 ), torso );
 	mat.aoNode = smoothstep( - 0.3, 0.6, rn.y.add( 0.35 ) ).mul( 0.4 ).add( 0.6 );
@@ -154,25 +183,24 @@ function buildRider() {
 	rider.add( body ); rider.updateMatrixWorld( true ); body.bind( new THREE.Skeleton( bones ) ); body.frustumCulled = false; riderParts.bones = bones;
 
 	// ----- starre Teile -----
-	const M = ( o ) => new THREE.MeshPhysicalNodeMaterial( o ), white = M( { color: 0xeef0f2, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.15 } ), navy = M( { color: 0x0b1a3a, roughness: 0.3, clearcoat: 0.6 } ), red = M( { color: 0xc8141c, roughness: 0.3, clearcoat: 0.6 } ), black = M( { color: 0x0c0d10, roughness: 0.5 } ), metal = M( { color: 0xb8bcc4, roughness: 0.3, metalness: 0.9 } ), leather = M( { color: 0x101522, roughness: 0.62 } );
+	const M = ( o ) => new THREE.MeshPhysicalNodeMaterial( o ), white = M( { color: 0xeef0f2, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.15 } ), navy = M( { color: 0x0b1a3a, roughness: 0.3, clearcoat: 0.6 } ), red = M( { roughness: 0.3, clearcoat: 0.6 } ), black = M( { color: 0x0c0d10, roughness: 0.5 } ), metal = M( { color: 0xb8bcc4, roughness: 0.3, metalness: 0.9 } ), leather = M( { color: 0x101522, roughness: 0.62 } );
+	red.colorNode = SUIT.gear;
 	const mesh = ( g, m, par ) => { const e = new THREE.Mesh( g, m ); par.add( e ); return e; };
 	// Kopf
 	const head = new THREE.Group(); rider.add( head ); riderParts.head = head;
 	const face = mesh( new THREE.SphereGeometry( 0.092, 24, 20 ), M( { color: 0xc98f6e, roughness: 0.6 } ), head ); face.scale.set( 0.9, 1.12, 1.02 ); face.position.set( 0, - 0.018, - 0.018 );
-	const helmet = new THREE.Group(), beanie = new THREE.Group(); head.add( helmet, beanie ); riderParts.helmet = helmet; riderParts.beanie = beanie;
-	const hg = meshSDF( q => {
-		const e = ( Math.hypot( q.x / 0.120, ( q.y - 0.022 ) / 0.125, ( q.z - 0.012 ) / 0.143 ) - 1 ) * 0.120, ear = capsule( V3( Math.abs( q.x ), q.y, q.z ), V3( 0.088, - 0.045, 0.018 ), V3( 0.085, - 0.075, 0.0 ), 0.040, 0.034 );
-		const d = smin( e, ear, 0.05 ), cut = Math.max( - ( q.z + 0.072 ), - ( q.y * - 1 + 0.056 ) ), open = Math.max( q.z + 0.066, q.y - 0.060 ); return Math.max( d, - open, - ( q.y + 0.100 ) );
-	}, V3( - 0.19, - 0.17, - 0.20 ), V3( 0.19, 0.20, 0.20 ), 0.0095 );
-	const hm = M( { roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 } ), hp = positionGeometry; { const ax = abs( hp.x ); hm.colorNode = mix( mix( vec3( 0.88, 0.89, 0.91 ), SUIT.a, smoothstep( 0.040, 0.038, ax ) ), SUIT.b, smoothstep( 0.052, 0.050, ax ).mul( smoothstep( 0.043, 0.045, ax ) ) ); }
-	mesh( hg, hm, helmet );
+	const beanie = new THREE.Group(); head.add( beanie );
+	// Haare am Nacken, Ohren, Kinn
+	const hair = M( { roughness: 0.75 } ); hair.colorNode = vec3( 0.16, 0.085, 0.04 ).mul( N( vec2( uv().x.mul( 9 ), uv().y.mul( 0.5 ) ) ).b.mul( 1.3 ).add( 0.35 ) );
+	const hm = mesh( new THREE.SphereGeometry( 0.098, 40, 28 ), hair, head ); hm.scale.set( 0.95, 1.02, 0.98 ); hm.position.set( 0, - 0.010, 0.016 );
+	for ( const sd of [ - 1, 1 ] ) { const e = mesh( new THREE.SphereGeometry( 0.022, 16, 12 ), face.material, head ); e.scale.set( 0.45, 1.2, 0.8 ); e.position.set( sd * 0.090, - 0.022, 0.0 ); }
 	const km = M( { roughness: 0.92, sheen: 0.6, sheenRoughness: 0.8 } ), ka = uv().x.mul( TAU * 34 ), rows = uv().y.mul( 150 );
-	km.colorNode = mix( SUIT.b, SUIT.c, smoothstep( 0.60, 0.61, uv().y ).mul( smoothstep( 0.72, 0.71, uv().y ) ) ).mul( sin( ka ).mul( 0.22 ).add( sin( rows ).mul( 0.10 ) ).add( 0.80 ) );
+	km.colorNode = SUIT.hat.mul( sin( ka ).mul( 0.22 ).add( sin( rows ).mul( 0.10 ) ).add( 0.80 ) );
 	const capG = new THREE.SphereGeometry( 0.112, 64, 40, 0, TAU, 0, Math.PI * 0.56 ), cap = capG.attributes.position; for ( let i = 0; i < cap.count; i ++ ) { const y = cap.getY( i ), rr = 1 + Math.sin( Math.atan2( cap.getZ( i ), cap.getX( i ) ) * 34 ) * 0.010; cap.setXYZ( i, cap.getX( i ) * rr * 0.97, y * 1.22 + ( y > 0.08 ? 0.006 : 0 ), cap.getZ( i ) * rr * 1.08 ); } capG.computeVertexNormals();
 	mesh( capG, km, beanie ).position.set( 0, 0.028, 0.008 );
-	const cuff = mesh( new THREE.TorusGeometry( 0.108, 0.019, 14, 72 ), km, beanie ); cuff.rotation.x = Math.PI / 2; cuff.scale.set( 0.98, 1.09, 1.5 ); cuff.position.set( 0, 0.030, 0.008 );
-	const pg = new THREE.IcosahedronGeometry( 0.042, 12 ), pp = pg.attributes.position; for ( let i = 0; i < pp.count; i ++ ) { const x = pp.getX( i ), y = pp.getY( i ), w = pp.getZ( i ), k = 0.78 + hash2( Math.round( x * 900 ) + 500, Math.round( y * 900 ) + Math.round( w * 900 ) * 131 ) * 0.42; pp.setXYZ( i, x * k, y * k, w * k ); } pg.computeVertexNormals();
-	const pom = M( { roughness: 1 } ); pom.colorNode = SUIT.c; mesh( pg, pom, beanie ).position.set( 0, 0.182, 0.012 );
+	const cuff = mesh( new THREE.TorusGeometry( 0.108, 0.020, 18, 96 ), km, beanie ); cuff.rotation.x = Math.PI / 2; cuff.scale.set( 0.98, 1.09, 1.5 ); cuff.position.set( 0, 0.030, 0.008 );
+	const pg = new THREE.IcosahedronGeometry( 0.050, 14 ), pp = pg.attributes.position; for ( let i = 0; i < pp.count; i ++ ) { const x = pp.getX( i ), y = pp.getY( i ), w = pp.getZ( i ), k = 0.78 + hash2( Math.round( x * 900 ) + 500, Math.round( y * 900 ) + Math.round( w * 900 ) * 131 ) * 0.42; pp.setXYZ( i, x * k, y * k, w * k ); } pg.computeVertexNormals();
+	const pom = M( { roughness: 1 } ); pom.colorNode = SUIT.pom; mesh( pg, pom, beanie ).position.set( 0, 0.190, 0.012 );
 	// Skibrille: gewoelbtes Glas + Band
 	const lensM = M( { color: 0x1a0d04, roughness: 0.06, metalness: 0.85, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 1, iridescenceIOR: 1.9 } );
 	const lens = new THREE.SphereGeometry( 0.116, 32, 16, Math.PI * 1.5 - 1.0, 2.0, Math.PI * 0.385, Math.PI * 0.25 ); mesh( lens, lensM, head ).scale.set( 1, 1, 1.12 );
@@ -181,14 +209,18 @@ function buildRider() {
 	const strap = mesh( new THREE.CylinderGeometry( 0.1255, 0.1255, 0.034, 64, 1, true ), sm, head ); strap.scale.set( 0.985, 1, 1.16 ); strap.position.set( 0, 0.008, 0.012 ); riderParts.strap = strap;
 
 	// Haende + Stoecke
-	const gg = meshSDF( q => smin( smin( capsule( q, V3( - 0.018, 0, 0 ), V3( 0.018, 0, 0 ), 0.040, 0.040 ), capsule( q, V3( 0, - 0.062, 0 ), V3( 0, - 0.02, 0 ), 0.044, 0.036 ), 0.03 ), capsule( q, V3( 0.0, 0.02, 0.024 ), V3( 0.0, 0.035, - 0.012 ), 0.020, 0.018 ), 0.02 ), V3( - 0.1, - 0.13, - 0.1 ), V3( 0.1, 0.1, 0.1 ), 0.0085 );
-	riderParts.hands = [ 0, 1 ].map( () => { const h = new THREE.Group(); rider.add( h ); mesh( gg, leather, h ); const c = mesh( new THREE.CylinderGeometry( 0.046, 0.043, 0.024, 20 ), red, h ); c.position.y = - 0.075; return h; } );
+	const gloveSDF = q => {
+		let d = smin( capsule( q, V3( - 0.016, - 0.004, 0.004 ), V3( 0.016, - 0.004, 0.004 ), 0.032, 0.032 ), capsule( q, V3( 0, - 0.072, 0 ), V3( 0, - 0.02, 0 ), 0.038, 0.032 ), 0.03 );
+		for ( let f = 0; f < 4; f ++ ) { const x = ( f - 1.5 ) * 0.0175, r = f === 3 || f === 0 ? 0.0105 : 0.0115; let g = capsule( q, V3( x, 0.018, 0.020 ), V3( x * 1.04, 0.042, 0.004 ), r, r ); g = smin( g, capsule( q, V3( x * 1.04, 0.042, 0.004 ), V3( x, 0.028, - 0.024 ), r, r * 0.95 ), 0.008 ); d = smin( d, g, 0.008 ); }
+		return smin( d, capsule( q, V3( - 0.030, - 0.012, - 0.012 ), V3( - 0.012, 0.016, - 0.036 ), 0.0135, 0.012 ), 0.012 );
+	}, gg = meshSDF( gloveSDF, V3( - 0.09, - 0.13, - 0.09 ), V3( 0.09, 0.09, 0.09 ), 0.0048 );
+	riderParts.hands = [ 0, 1 ].map( () => { const h = new THREE.Group(); rider.add( h ); mesh( gg, leather, h ); const c = mesh( new THREE.CylinderGeometry( 0.047, 0.044, 0.026, 28 ), red, h ); c.position.y = - 0.075; return h; } );
 	riderParts.poles = [ 0, 1 ].map( () => {
 		const g = new THREE.Group(); rider.add( g ); const s = mesh( new THREE.CylinderGeometry( 0.0085, 0.0062, 1.14, 10 ), red, g ); s.position.y = - 0.55; const gr = mesh( new THREE.CylinderGeometry( 0.016, 0.014, 0.13, 12 ), black, g ); gr.position.y = 0.0; const k = mesh( new THREE.SphereGeometry( 0.019, 12, 10 ), black, g ); k.position.y = 0.07;
 		const ba = mesh( new THREE.CylinderGeometry( 0.012, 0.030, 0.022, 16 ), black, g ); ba.position.y = - 1.07; const ti = mesh( new THREE.CylinderGeometry( 0.005, 0.0015, 0.05, 8 ), metal, g ); ti.position.y = - 1.14; return g;
 	} );
 	// Schuhe, Bindung, Ski
-	const bootG = meshSDF( q => { const sole = Math.max( Math.abs( q.x ) - 0.038, Math.abs( q.y - 0.052 ) - 0.022, Math.abs( q.z + 0.03 ) - 0.140 ) - 0.014; let d = smin( sole, capsule( q, V3( 0, 0.072, 0.055 ), V3( 0, 0.068, - 0.115 ), 0.052, 0.042 ), 0.035 ); d = smin( d, capsule( q, V3( 0, 0.10, 0.045 ), V3( 0, 0.30, - 0.030 ), 0.060, 0.064 ), 0.04 ); return Math.max( d, q.y - 0.315 ); }, V3( - 0.12, 0, - 0.24 ), V3( 0.12, 0.36, 0.17 ), 0.0115 );
+	const bootG = meshSDF( q => { const sole = Math.max( Math.abs( q.x ) - 0.038, Math.abs( q.y - 0.052 ) - 0.022, Math.abs( q.z + 0.03 ) - 0.140 ) - 0.014; let d = smin( sole, capsule( q, V3( 0, 0.072, 0.055 ), V3( 0, 0.068, - 0.115 ), 0.052, 0.042 ), 0.035 ); d = smin( d, capsule( q, V3( 0, 0.10, 0.045 ), V3( 0, 0.30, - 0.030 ), 0.060, 0.064 ), 0.04 ); return Math.max( d, q.y - 0.315 ); }, V3( - 0.12, 0, - 0.24 ), V3( 0.12, 0.36, 0.17 ), 0.0078 );
 	const bm = M( { roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.1 } ); bm.colorNode = mix( mix( vec3( 0.02, 0.022, 0.028 ), SUIT.c, smoothstep( 0.066, 0.069, positionGeometry.y ) ), SUIT.b, smoothstep( 0.275, 0.278, positionGeometry.y ) );
 	const sg = new Builder(), SL = 1.98, NS = 48, skiP = [];
 	for ( let i = 0; i <= NS; i ++ ) {
@@ -199,18 +231,17 @@ function buildRider() {
 	const strip = ( fn, n ) => { let prev = - 1; skiP.forEach( ( [ z0, wd, y, th ], i ) => { const [ a, b ] = fn( z0, wd, y, th ), v = sg.vert( a, n, [ 0, i / NS ] ); sg.vert( b, n, [ 1, i / NS ] ); if ( prev >= 0 ) sg.quad( prev, prev + 1, v, v + 1 ); prev = v; } ); };
 	strip( ( z0, w, y, t ) => [ [ - w * 0.9, y + t, z0 ], [ w * 0.9, y + t, z0 ] ], [ 0, 1, 0 ] ); strip( ( z0, w, y ) => [ [ w, y, z0 ], [ - w, y, z0 ] ], [ 0, - 1, 0 ] );
 	strip( ( z0, w, y, t ) => [ [ w * 0.9, y + t, z0 ], [ w, y, z0 ] ], [ 1, 0.2, 0 ] ); strip( ( z0, w, y, t ) => [ [ - w, y, z0 ], [ - w * 0.9, y + t, z0 ] ], [ - 1, 0.2, 0 ] );
-	const km2 = M( { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide } ); { const v = uv().y, h = uv().x, dia = fract( v.mul( 7 ).add( h.mul( 0.35 ) ) ), dust = smoothstep( 0.54, 0.66, N( vec2( h.mul( 0.25 ), v.mul( 2.2 ) ) ).a );
-		const top = mix( mix( SUIT.b, SUIT.c, step( 0.62, v ).mul( step( dia, 0.45 ) ).mul( step( v, 0.84 ) ) ), SUIT.a, step( v, 0.30 ) ); km2.colorNode = mix( select( normalGeometry.y.greaterThan( 0.9 ), top, vec3( 0.05 ) ), vec3( 0.9, 0.92, 0.96 ), dust.mul( step( 0.5, normalGeometry.y ) ).mul( 0.85 ) ); km2.roughnessNode = mix( float( 0.2 ), float( 0.8 ), dust ); }
+	const km2 = M( { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide } ); { const v = uv().y, h = uv().x, dia = fract( v.mul( 7 ).add( h.mul( 0.35 ) ) ), dust = smoothstep( 0.52, 0.86, N( vec2( h.mul( 0.25 ), v.mul( 2.2 ) ) ).a );
+		const top = mix( mix( SUIT.b, SUIT.c, step( 0.62, v ).mul( step( dia, 0.45 ) ).mul( step( v, 0.84 ) ) ), SUIT.a, step( v, 0.30 ) ); km2.colorNode = mix( select( normalGeometry.y.greaterThan( 0.9 ), top, vec3( 0.05 ) ), vec3( 0.9, 0.92, 0.96 ), dust.mul( step( 0.5, normalGeometry.y ) ).mul( 0.6 ) ); km2.roughnessNode = mix( float( 0.2 ), float( 0.8 ), dust ); }
 	const skiG = sg.build();
 	riderParts.feet = [ 0, 1 ].map( () => {
 		const g = new THREE.Group(); rider.add( g ); mesh( skiG, km2, g ); const box = ( m, w, h, d, y, z0 ) => { const e = mesh( new THREE.BoxGeometry( w, h, d ), m, g ); e.position.set( 0, y, z0 ); };
 		box( black, 0.064, 0.018, 0.50, 0.022, - 0.02 ); box( red, 0.066, 0.048, 0.075, 0.052, - 0.245 ); box( metal, 0.05, 0.018, 0.05, 0.082, - 0.235 ); box( red, 0.060, 0.062, 0.095, 0.058, 0.185 ); box( black, 0.046, 0.022, 0.06, 0.098, 0.17 );
 		const b = new THREE.Group(); b.position.y = 0.012; g.add( b ); mesh( bootG, bm, b ); for ( const y of [ 0.105, 0.165, 0.225, 0.268 ] ) { const k = mesh( new THREE.BoxGeometry( 0.050, 0.013, 0.014 ), metal, b ); k.position.set( 0.03, y, - 0.058 - ( y - 0.1 ) * 0.22 ); k.rotation.y = - 0.7; } return g;
 	} );
-	rider.traverse( o => { if ( o.isMesh ) { o.castShadow = false; o.receiveShadow = true; o.layers.enable( 1 ); o.frustumCulled = false; } } );
-	scene.add( rider ); setHeadwear( 'muetze' );
+	rider.traverse( o => { if ( o.isMesh ) { o.castShadow = false; o.receiveShadow = true; o.layers.enable( 1 ); o.frustumCulled = false; o.material.mrtNode = mrt( { output: vec4( squeeze( output.rgb.max( 0 ) ), 0 ) } ); } } );
+	riderParts.strap.scale.set( 0.94, 1, 1.07 ); scene.add( rider );
 }
-function setHeadwear( k ) { const h = k === 'helm'; riderParts.helmet.visible = h; riderParts.beanie.visible = ! h; riderParts.strap.scale.set( h ? 0.995 : 0.94, 1, h ? 1.17 : 1.07 ); }
 
 function applyPose( P ) {
 	BONES.forEach( ( [ , a, b, x ], i ) => { const o = riderParts.bones[ i ]; o.position.copy( a( P ) ); frameQuat( o.quaternion, b( P ).clone().sub( a( P ) ), x( P ) ); } );

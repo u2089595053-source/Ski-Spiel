@@ -103,8 +103,11 @@ async function start() {
 	renderer.setRenderTarget( trackRT ); renderer.setClearColor( 0x000000, 1 ); renderer.clear(); renderer.setRenderTarget( null );
 
 	// ---------- Groesse und automatische Aufloesung ----------
-	let dpr = Math.min( devicePixelRatio, MOBILE ? 1.5 : 1.5 );
-	const resize = () => { const w = innerWidth, h = innerHeight; if ( ! w || ! h ) return; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio( dpr ); renderer.setSize( w, h ); }; addEventListener( 'resize', resize ); resize();
+	// scale = gerechnete Pixel je CSS-Pixel; out = Pixel der Leinwand je CSS-Pixel
+	let scale = 1.1, ceiling = 2, out = 1;
+	const resize = () => { const w = innerWidth, h = innerHeight; if ( ! w || ! h ) return; camera.aspect = w / h; camera.updateProjectionMatrix(); out = Math.min( devicePixelRatio, Math.max( 1, Math.sqrt( ( MOBILE ? 3.0e6 : 4.2e6 ) / ( w * h ) ) ) ); renderer.setPixelRatio( out ); renderer.setSize( w, h ); setScale( scale ); };
+	const setScale = s => { scale = clampN( s, 0.75, Math.min( out, 1.7 ) ); pipeline.setScale( scale / out ); };
+	addEventListener( 'resize', resize ); resize();
 
 	// ---------- Bild ----------
 	const vpOld = new THREE.Matrix4(), vp = new THREE.Matrix4(), calcVP = m => m.copy( camera.projectionMatrix ).multiply( camera.matrixWorldInverse ); const STEP = 1 / 120; let acc = 0;
@@ -127,18 +130,22 @@ async function start() {
 	el.addEventListener( 'wheel', e => { e.preventDefault(); view.zoom = clampN( view.zoom * Math.exp( e.deltaY * 0.001 ), 0.35, 3 ); }, { passive: false } );
 	const resetView = () => { view.yaw = view.pitch = 0; view.zoom = 1; }; ui( 'reset' ).onclick = resetView;
 	const pause = () => { state.paused = ! state.paused; ui( 'pause' ).textContent = state.paused ? 'Weiter' : 'Pause'; }; ui( 'pause' ).onclick = pause;
-	let hat = 'muetze'; ui( 'hat' ).onclick = () => { hat = hat === 'helm' ? 'muetze' : 'helm'; setHeadwear( hat ); ui( 'hat' ).textContent = hat === 'helm' ? 'Mütze zeigen' : 'Helm zeigen'; };
+	let fit = 0; ui( 'outfit' ).onclick = () => { fit = ( fit + 1 ) % OUTFITS.length; setOutfit( fit ); ui( 'outfit' ).textContent = 'Outfit: ' + OUTFITS[ fit ].name; };
 	addEventListener( 'keydown', e => { if ( e.code === 'Space' && e.target === document.body ) { e.preventDefault(); pause(); } } );
 
 	simStep( STEP ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) draw();
-	window.skiDebug = { state, view, rider, scene, sun, seek( s ) { for ( let i = 0; i < 9000 && Math.abs( state.s - s ) > 0.4; i ++ ) { calcVP( vpOld ); simStep( STEP ); if ( state.s > s - 24 && i % 2 ) { eraseBatch.add( [ state.pos.x - 15, state.pos.z - 15, state.pos.x + 15, state.pos.z - 15, state.pos.x - 15, state.pos.z - 9, state.pos.x + 15, state.pos.z - 9 ], Array( 4 ).fill( [ 0, 0, 0, 0 ] ) ); eraseBatch.flush(); stampBatch.flush(); renderer.autoClear = false; renderer.setRenderTarget( trackRT ); renderer.render( trackScene, trackCam ); renderer.setRenderTarget( null ); renderer.autoClear = true; } else if ( state.s <= s - 24 ) stampBatch.flush(); } }, draw, setHeadwear, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	window.skiDebug = { state, view, rider, scene, sun, seek( s ) { for ( let i = 0; i < 9000 && Math.abs( state.s - s ) > 0.4; i ++ ) { calcVP( vpOld ); simStep( STEP ); if ( state.s > s - 24 && i % 2 ) { eraseBatch.add( [ state.pos.x - 15, state.pos.z - 15, state.pos.x + 15, state.pos.z - 15, state.pos.x - 15, state.pos.z - 9, state.pos.x + 15, state.pos.z - 9 ], Array( 4 ).fill( [ 0, 0, 0, 0 ] ) ); eraseBatch.flush(); stampBatch.flush(); renderer.autoClear = false; renderer.setRenderTarget( trackRT ); renderer.render( trackScene, trackCam ); renderer.setRenderTarget( null ); renderer.autoClear = true; } else if ( state.s <= s - 24 ) stampBatch.flush(); } }, draw, setOutfit, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
-	let last = performance.now(), frames = 0, mark = last, low = 0;
+	let last = performance.now(), frames = 0, mark = last, low = 0, high = 0, warm = 4;
 	renderer.setAnimationLoop( () => {
 		const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; if ( ! state.paused ) advance( dt ); draw(); frames ++;
-		if ( now - mark > 1000 ) { const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).textContent = `${ Math.round( fps ) } Bilder/s · ${ backend } · Auflösung ${ dpr.toFixed( 2 ) }`; low = fps < 50 ? low + 1 : 0; if ( low >= 3 && dpr > 0.8 ) { dpr = Math.max( 0.8, dpr * 0.87 ); low = 0; resize(); } }
+		if ( now - mark < 1000 ) return;
+		const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).textContent = `${ Math.round( fps ) } Bilder/s · ${ backend } · Auflösung ${ scale.toFixed( 2 ) }`;
+		if ( warm > 0 ) { warm --; return; } // Anlauf-Ruckler nicht werten
+		low = fps < 52 ? low + 1 : 0; high = fps > 57 ? high + 1 : 0; ceiling += 0.002;
+		if ( low >= 2 ) { ceiling = scale * 0.97; setScale( scale * 0.9 ); low = high = 0; } else if ( high >= 3 && scale * 1.07 < ceiling ) { setScale( scale * 1.07 ); high = 0; }
 	} );
-	document.addEventListener( 'visibilitychange', () => { last = mark = performance.now(); frames = 0; low = 0; } );
+	document.addEventListener( 'visibilitychange', () => { last = mark = performance.now(); frames = low = high = 0; warm = 2; } );
 }
 start().catch( e => { console.error( e ); document.body.classList.add( 'failed' ); ui( 'loadText' ).textContent = 'Das hat nicht geklappt: ' + e.message; } );

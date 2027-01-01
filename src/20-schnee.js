@@ -82,9 +82,23 @@ const glitter = Fn( ( [ wp, V, dist ] ) => {
 	return smoothstep( 0.982, 1, tw ).mul( smoothstep( 0.42, 0.1, length( f.add( r.yz.sub( 0.5 ).mul( 0.4 ) ) ) ) ).mul( smoothstep( 60, 8, dist ) );
 } );
 
+// Gespiegelte Kamera ueber der Hangebene am Fahrer: nur Ebene 1 (Fahrer), 2 (Umgebung) und 3 (Himmel)
+const mirrorRT = new THREE.RenderTarget( 640, 360, { type: THREE.HalfFloatType } ); mirrorRT.texture.name = 'output'; mirrorRT.texture.generateMipmaps = false;
+const mirrorCam = new THREE.PerspectiveCamera(), mirrorVP = uniform( new THREE.Matrix4() ), mirrorN = new THREE.Vector3( 0, 1, 0 ), mirrorUp = uniform( mirrorN ); let mirrorMRT = null;
+function renderMirror( renderer, camera, p, n, look ) {
+	const flip = ( v, at ) => v.addScaledVector( n, - 2 * ( at ? v.clone().sub( at ).dot( n ) : v.dot( n ) ) );
+	mirrorCam.position.copy( flip( camera.position.clone(), p ) ); mirrorCam.up.copy( flip( new THREE.Vector3( 0, 1, 0 ).applyQuaternion( camera.quaternion ) ) );
+	mirrorCam.lookAt( flip( new THREE.Vector3( 0, 0, - 10 ).applyQuaternion( camera.quaternion ).add( camera.position ), p ) ); mirrorCam.updateMatrixWorld(); mirrorCam.projectionMatrix.copy( camera.projectionMatrix ); mirrorCam.projectionMatrixInverse.copy( camera.projectionMatrixInverse );
+	mirrorVP.value.copy( mirrorCam.projectionMatrix ).multiply( mirrorCam.matrixWorldInverse ); mirrorCam.layers.set( 1 ); mirrorCam.layers.enable( 3 ); if ( FX.mirror > 1 ) mirrorCam.layers.enable( 2 );
+	mirrorMRT ??= mrt( { output: vec4( squeeze( output.rgb.max( 0 ) ), output.a ) } );
+	renderer.setMRT( mirrorMRT ); renderer.setRenderTarget( mirrorRT ); renderer.setClearColor( 0x000000, 0.5 ); renderer.clear(); renderer.render( scene, mirrorCam ); renderer.setRenderTarget( null ); renderer.setMRT( null ); renderer.setClearColor( 0x000000, 1 );
+}
+// Eis aus der Physik als Karte: wo es glaenzt, rutscht es auch
+const makeIceMap = () => { const W = 72, H = 820, d = new Uint8Array( W * H * 4 ); for ( let j = 0; j < H; j ++ ) for ( let i = 0; i < W; i ++ ) { const u = ( ( i + 0.5 ) / W - 0.5 ) * 36, s = ( j + 0.5 ) * 2, hw = halfWidth( s ); d[ ( j * W + i ) * 4 ] = 255 * pisteIce( u, s ) * sstep( hw, hw - 1.5, Math.abs( u ) ); } const t = new THREE.DataTexture( d, W, H ); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+
 function makeSnowMaterial() {
 	const m = new THREE.MeshStandardNodeMaterial( { metalness: 0 } );
-	const wp = positionWorld, c = uv(), u = c.x, s = c.y;
+	const wp = positionWorld, c = uv(), u = c.x, s = c.y, iceMap = makeIceMap();
 	const toCam = cameraPosition.sub( wp ), dist = length( toCam ), V = toCam.div( dist );
 	const n0 = normalize( normalWorld );
 
@@ -113,7 +127,7 @@ function makeSnowMaterial() {
 
 		// Frische Spur des Fahrers: Parallaxe + Normalen aus der Spur-Textur
 		const rd = wp.xz.sub( U.rider.xz ), fresh = float( 0 ).toVar(), bermV = float( 0 ).toVar();
-		If( max( abs( rd.x ), abs( rd.y ) ).lessThan( 13.5 ), () => {
+		If( max( abs( rd.x ), abs( rd.y ) ).lessThan( 13.5 ).and( fxUniform.tracks.greaterThan( 0 ) ), () => {
 			const Vp = V.sub( n0.mul( dot( V, n0 ) ) ).xz.div( dot( V, n0 ).max( 0.22 ) );
 			const H = p => { const t = texture( trackRT.texture, p.div( TRACK_SIZE ) ).level( 0 ); return t.g.mul( 0.035 ).sub( t.r.mul( 0.075 ) ); };
 			const p = wp.xz.toVar(), depth = float( 0 ).toVar();
@@ -124,16 +138,16 @@ function makeSnowMaterial() {
 			slopeXZ.addAssign( vec2( hx, hz.negate() ).div( 2 * e ).mul( fade ).mul( 1.15 ) );
 			const t = texture( trackRT.texture, p.div( TRACK_SIZE ) ).level( 0 ); fresh.assign( t.r.mul( fade ) ); bermV.assign( t.g.mul( fade ) );
 		} );
-		const ice = smoothstep( 0.60, 0.80, N( vec2( u.mul( 0.032 ).add( 0.37 ), s.mul( 0.009 ) ) ).a ).mul( piste ).mul( smoothstep( 0.3, 0.6, N( vec2( u.mul( 0.21 ), s.mul( 0.05 ) ) ).b ) );
+		const ice = smoothstep( 0.30, 0.78, texture( iceMap, vec2( u.div( 36 ).add( 0.5 ), s.div( 1640 ) ) ).level( 0 ).r.add( N( vec2( u.mul( 0.11 ), s.mul( 0.03 ) ) ).b.sub( 0.5 ).mul( 0.5 ) ) ).mul( piste );
 		return vec4( slopeXZ, groove.min( 1 ).mul( 0.6 ).add( fresh ).min( 1 ), ice.mul( 0.8 ).sub( bermV.mul( 0.5 ) ).max( 0 ) );
 	} )().toVar( 'snowSurf' );
 
 	// Neigung -> Weltnormale. x = quer, y = bergab (-z)
-	const k = surf.w.mul( 0.55 ).oneMinus();
+	const k = surf.w.mul( 1.05 ).oneMinus().max( 0.12 );
 	const nW = normalize( n0.sub( normalize( vec3( 1, n0.x.div( n0.y ).negate(), 0 ) ).mul( surf.x.mul( k ) ) ).add( normalize( vec3( 0, n0.z.div( n0.y ).negate(), 1 ) ).mul( surf.y.mul( k ) ) ) ).toVar( 'snowN' );
 	const tone = N( wp.xz.mul( 0.021 ) ).b, fine = N( vec2( u.mul( 0.9 ), s.mul( 0.03 ) ) ).a;
 	const base = mix( vec3( 0.84, 0.875, 0.93 ), vec3( 0.93, 0.94, 0.955 ), tone.mul( 0.6 ).add( fine.mul( 0.4 ) ) );
-	const iceCol = vec3( 0.50, 0.63, 0.78 );
+	const iceCol = vec3( 0.24, 0.43, 0.68 );
 	// Dezente Pistenmarkierung (blaue Lebensmittelfarbe im Weltcup)
 	let lips = float( 0 ); for ( const k of KICKERS ) lips = lips.add( smoothstep( 0.50, 0.42, abs( s.sub( k.s - 0.55 ) ) ).add( smoothstep( 0.22, 0.15, abs( abs( u.sub( k.u ) ).sub( k.w - 0.25 ) ) ).mul( step( k.s - k.len, s ) ).mul( step( s, k.s - 0.3 ) ) ).mul( step( abs( u.sub( k.u ) ), k.w ) ) );
 	const mark = smoothstep( 0.16, 0.07, abs( abs( u ).sub( 11.5 ) ).add( N( wp.xz.mul( 0.7 ) ).b.sub( 0.5 ).mul( 0.16 ) ) ).mul( 0.42 ).mul( smoothstep( 0.35, 0.55, N( wp.xz.mul( 0.9 ) ).a ) );
@@ -141,15 +155,26 @@ function makeSnowMaterial() {
 	const rn = N( vec2( s.mul( 0.11 ), wp.y.mul( 0.17 ) ) ), rf = N( vec2( s.mul( 0.5 ), wp.y.mul( 0.9 ) ) ), cliff = smoothstep( 0.86, 0.66, normalWorldGeometry.y.add( rn.b.sub( 0.5 ).mul( 0.5 ) ).add( rf.a.sub( 0.5 ).mul( 0.42 ) ) ).mul( smoothstep( 10.2, 11.4, abs( u ) ) ).mul( smoothstep( GORGE[ 0 ], GORGE[ 1 ], s ) ).mul( smoothstep( GORGE[ 3 ], GORGE[ 2 ], s ) );
 	const rockCol = mix( vec3( 0.035, 0.037, 0.046 ), vec3( 0.24, 0.225, 0.225 ), smoothstep( 0.15, 0.95, rn.a.mul( 0.62 ).add( rf.b.mul( 0.38 ) ) ) ), goal = smoothstep( 0.42, 0.34, abs( s.sub( RUN1 ) ) ).mul( step( abs( u ), halfWidth( RUN1 ) ) ).mul( 0.85 );
 	const bumpy = normalize( nW.add( vec3( rn.r.sub( 0.498 ).add( rf.r.sub( 0.498 ) ), rf.g.sub( 0.498 ), rn.g.sub( 0.498 ) ).mul( cliff.mul( 1.5 ) ) ) ); m.normalNode = normalize( cameraViewMatrix.mul( vec4( bumpy, 0 ) ).xyz );
-	m.colorNode = mix( mix( mix( mix( base, iceCol, surf.w.mul( 0.75 ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) ), vec3( 0.75, 0.04, 0.03 ), goal ), rockCol, cliff );
+	m.colorNode = mix( mix( mix( mix( base, iceCol, surf.w.mul( smoothstep( 120, 35, dist ).mul( 0.42 ).add( 0.33 ) ) ), vec3( 0.16, 0.30, 0.72 ), mark.add( lips.mul( 0.75 ) ).min( 0.8 ) ).mul( mix( vec3( 1 ), vec3( 0.56, 0.68, 0.90 ), surf.z ) ), vec3( 0.75, 0.04, 0.03 ), goal ), rockCol, cliff );
 	m.roughnessNode = mix( float( 0.78 ), float( 0.20 ), surf.w );
+	// Spiegelbild auf Eis: rgb = Farbe, a = Deckung (Fahrer 0, leer 0.5, Umgebung 1)
+	const mirrored = Fn( () => {
+		const out = vec4( 0 ).toVar(), far = length( wp.sub( U.rider ) ), k0 = surf.w.mul( smoothstep( 60, 25, far ) ).mul( smoothstep( 0.93, 0.985, dot( normalWorldGeometry, mirrorUp ) ) ).mul( smoothstep( GORGE[ 0 ], GORGE[ 1 ], s ).mul( smoothstep( GORGE[ 3 ], GORGE[ 2 ], s ) ).oneMinus() ).mul( fxUniform.mirror );
+		If( k0.greaterThan( 0.03 ), () => {
+			const q = getScreenPositionFromClip( mirrorVP.mul( vec4( wp, 1 ) ) ).add( nW.xz.sub( normalWorldGeometry.xz ).mul( vec2( 0.05, 0.09 ) ) ), T = ( x, y ) => texture( mirrorRT.texture, q.add( vec2( x, y ) ).clamp( 0.002, 0.998 ) ).level( 0 ), t = T( 0, 0 ).mul( 0.34 ).add( T( 0.0016, 0.009 ).mul( 0.24 ) ).add( T( - 0.0016, - 0.009 ).mul( 0.24 ) ).add( T( - 0.001, 0.02 ).mul( 0.18 ) ); /* rauh: nach unten verwischt */
+			const worn = mix( float( 0.4 ), 1, smoothstep( 0.36, 0.64, N( vec2( u.mul( 0.34 ), s.mul( 0.022 ) ) ).a ) );
+			const f = pow( max( dot( nW, V ), 0 ).oneMinus(), 2 ).mul( 0.85 ).add( 0.10 ), a = abs( t.a.sub( 0.5 ) ).mul( 2 ).min( 1 ).mul( k0 ).mul( f ).mul( worn ); out.assign( vec4( unsqueeze( t.rgb ).min( 6 ), a ) );
+		} );
+		return out;
+	} )().toVar( 'mirrored' );
 	m.aoNode = surf.z.mul( 0.45 ).oneMinus();
 	// Streulicht im Schnee: Licht laeuft ueber die Schattengrenze und schimmert gegen die Sonne
 	const ndl = dot( nW, U.sun ), wrap = smoothstep( - 0.35, 0.30, ndl ).mul( smoothstep( 0.55, 0.0, ndl ) );
 	const through = pow( max( dot( V.negate(), U.sun ), 0 ), 5 );
 	const lit = varying( attribute( 'aSun', 'float' ) );
 	const sss = vec3( 0.36, 0.40, 0.56 ).mul( wrap.mul( 0.34 ) ).add( vec3( 1, 0.66, 0.42 ).mul( through.mul( 0.22 ) ) );
-	m.emissiveNode = sss.add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() );
+	m.emissiveNode = sss.mul( fxUniform.sss ).add( vec3( 1, 0.93, 0.82 ).mul( glitter( wp, V, dist ) ).mul( fxUniform.glitter ).mul( smoothstep( 0, 0.3, ndl ).mul( 3 ).add( 0.3 ) ) ).mul( lit ).mul( cliff.oneMinus() );
+	m.mrtNode = mrt( { output: vec4( squeeze( mix( output.rgb, mirrored.rgb, mirrored.a ).max( 0 ) ), output.a ) } ); // Spiegelbild ersetzt das Schneelicht
 	m.receivedShadowNode = Fn( ( [ sh ] ) => sh.mul( riderShadow() ).mul( lit ) );
 	return m;
 }

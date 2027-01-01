@@ -86,7 +86,7 @@ const hutSpots = [ { s: 420, u: - 32 }, { s: 445, u: - 41 }, { s: 1535, u: - 34 
 const treeGroups = []; let farForest = null;
 function updateTreeLod( s ) {
 	const k = MOBILE ? 1 : 1.7;
-	for ( const g of treeGroups ) { const d = Math.max( 0, g.a - s, s - g.b ), l = d < 45 * k ? 0 : d < 150 * k ? 1 : 2; if ( l === g.on ) continue; g.lods[ g.on ].visible = false; g.lods[ l ].visible = true; g.on = l; }
+	for ( const g of treeGroups ) { const d = Math.max( 0, g.a - s, s - g.b ), near = d < 110, l = d < 45 * k ? 0 : d < 150 * k ? 1 : 2; if ( near !== g.near ) { g.near = near; for ( const o of g.lods ) o.layers[ near ? 'enable' : 'disable' ]( 2 ); } if ( l === g.on ) continue; g.lods[ g.on ].visible = false; g.lods[ l ].visible = true; g.on = l; }
 }
 function addTrees() {
 	const R = makeRandom( 77 ), branch = makeBranchTexture();
@@ -233,34 +233,27 @@ function addGates( list ) {
 
 // ---------- Start- und Zielbogen: breiter Balken, flache Beine laufen nach unten schraeg nach innen ----------
 const peaks = ( g, x, y, w, h ) => { g.beginPath(); [ [ 0, 1 ], [ 0.3, 0.3 ], [ 0.4, 0.5 ], [ 0.6, 0 ], [ 1, 1 ], [ 0.72, 1 ], [ 0.6, 0.62 ], [ 0.5, 0.82 ], [ 0.42, 0.72 ], [ 0.3, 1 ] ].forEach( ( [ a, b ], i ) => g[ i ? 'lineTo' : 'moveTo' ]( x + a * w, y + b * h ) ); g.closePath(); g.fill(); };
-const ARCH_STYLES = [
-	{ name: 'Weltcup-Rot', side: 0xa80f17, glow: 0.5, text: '#fff', paint( g, W, H ) { g.fillStyle = '#d8141e'; g.fillRect( 0, 0, W, H ); } },
-	{ name: 'Nachtblau', side: 0x0a1230, glow: 0.24, text: '#fff', accent: '#ff8a2a', paint( g, W, H, B ) { g.fillStyle = '#111d4a'; g.fillRect( 0, 0, W, H ); g.fillStyle = '#ff7a1a'; g.fillRect( 0, B * 0.9, W, B * 0.1 ); } },
-	{ name: 'Abendglut', side: 0x8c1434, glow: 0.45, text: '#fff', paint( g, W, H, B ) { const f = g.createLinearGradient( 0, 0, W, 0 ); f.addColorStop( 0, '#a3123f' ); f.addColorStop( 0.5, '#e2361d' ); f.addColorStop( 1, '#f58a1f' ); g.fillStyle = f; g.fillRect( 0, 0, W, H ); g.fillStyle = '#5a0d2e66'; g.beginPath(); g.moveTo( 0, B ); for ( let i = 0; i <= 60; i ++ ) g.lineTo( i / 60 * W, B * ( 0.95 - 0.62 * vnoise( i * 0.55, 4 ) * ( i % 2 ? 1 : 0.55 ) ) ); g.lineTo( W, B ); g.fill(); } },
-	{ name: 'Rot-Weiss', side: 0xa80f17, glow: 0.4, text: '#c9141d', leg: '#fff', paint( g, W, H, B ) { g.fillStyle = '#c9141d'; g.fillRect( 0, 0, W, H ); g.fillStyle = '#f6f4f1'; g.beginPath(); g.moveTo( W * 0.2, 0 ); g.lineTo( W * 0.8, 0 ); g.lineTo( W * 0.8 - B * 0.6, B ); g.lineTo( W * 0.2 + B * 0.6, B ); g.fill(); g.fillStyle = '#16245a'; for ( const d of [ - 1, 1 ] ) { const x = W / 2 + d * W * 0.3; g.beginPath(); g.moveTo( x, 0 ); g.lineTo( x + d * B * 0.25, 0 ); g.lineTo( x - d * B * 0.35, B ); g.lineTo( x - d * B * 0.6, B ); g.fill(); } } }
-];
-const arches = [];
-function addArches( style = 0 ) {
-	const st = ARCH_STYLES[ style ]; for ( const a of arches ) scene.remove( a ); arches.length = 0;
+const ARCH = { side: 0x8c1434, glow: 0.45, paint( g, W, H, B ) { const f = g.createLinearGradient( 0, 0, W, 0 ); f.addColorStop( 0, '#a3123f' ); f.addColorStop( 0.5, '#e2361d' ); f.addColorStop( 1, '#f58a1f' ); g.fillStyle = f; g.fillRect( 0, 0, W, H ); g.fillStyle = '#5a0d2e66'; g.beginPath(); g.moveTo( 0, B ); for ( let i = 0; i <= 60; i ++ ) g.lineTo( i / 60 * W, B * ( 0.95 - 0.62 * vnoise( i * 0.55, 4 ) * ( i % 2 ? 1 : 0.55 ) ) ); g.lineTo( W, B ); g.fill(); } };
+function addArches() {
 	// W: Breite oben, H: Hoehe, B: Balkenhoehe, lean: wie weit die Beine nach innen laufen
 	const arch = ( s, W, H, B, lean, label ) => {
-		const X = W / 2, top = B * 1.25, foot = B * 0.8, px = 3072 / W, [ c, g ] = canvas( 3072, Math.round( H * px ) ), b = B * px; st.paint( g, 3072, c.height, b );
-		g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.text; const font = k => `italic 900 ${ k }px "Avenir Next", "Arial Black", Arial, sans-serif`;
-		g.font = font( b * 0.62 ); g.fillText( 'STEILKLAMM', 1536, b * 0.5 ); const half = g.measureText( 'STEILKLAMM' ).width / 2; g.fillStyle = st.accent ?? st.leg ?? st.text; g.font = font( b * 0.5 );
-		for ( const d of [ - 1, 1 ] ) { const at = 1536 + d * ( st.leg ? 1536 * 0.775 : half + ( 1536 - half ) * 0.5 ); g.fillText( label, at, b * 0.5 ); }
+		const X = W / 2, top = B * 1.25, foot = B * 0.8, px = 3072 / W, [ c, g ] = canvas( 3072, Math.round( H * px ) ), b = B * px; ARCH.paint( g, 3072, c.height, b );
+		g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; const font = k => `italic 900 ${ k }px "Avenir Next", "Arial Black", Arial, sans-serif`;
+		g.font = font( b * 0.62 ); g.fillText( 'STEILKLAMM', 1536, b * 0.5 ); const half = g.measureText( 'STEILKLAMM' ).width / 2; g.font = font( b * 0.5 );
+		for ( const d of [ - 1, 1 ] ) { const at = 1536 + d * ( half + 1536 ) / 2; g.fillText( label, at, b * 0.5 ); }
 		for ( const d of [ - 1, 1 ] ) { // Beine: Bergzeichen und Schriftzug laengs
-			const y0 = b * 1.15, y1 = c.height * 0.93, mid = y => 1536 + d * px * ( X - lean * y / c.height - lerp( top, foot, y / c.height ) / 2 ); g.fillStyle = st.leg ?? st.text; peaks( g, mid( y0 + b * 0.3 ) - b * 0.36, y0, b * 0.72, b * 0.5 );
+			const y0 = b * 1.15, y1 = c.height * 0.84, mid = y => 1536 + d * px * ( X - lean * y / c.height - lerp( top, foot, y / c.height ) / 2 ); peaks( g, mid( y0 + b * 0.3 ) - b * 0.36, y0, b * 0.72, b * 0.5 );
 			const m = ( y0 + b * 0.75 + y1 ) / 2, L = y1 - y0 - b * 0.9; g.save(); g.translate( mid( m ), m ); g.rotate( - Math.PI / 2 + d * Math.atan( ( lean - ( top - foot ) / 2 ) / H ) ); let k = b * 0.42; g.font = font( k ); k *= Math.min( 1, L / g.measureText( 'STEILKLAMM' ).width ); g.font = font( k ); g.fillText( 'STEILKLAMM', 0, 0 ); g.restore();
 		}
 		const tex = new THREE.CanvasTexture( c ); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
 		const sh = new THREE.Shape(), t = B / H; // innere Ecke unter dem Balken
 		const pts = [ [ - X, H ], [ X, H ], [ X - lean, - 2 ], [ X - lean - foot, - 2 ], [ X - lean * t - lerp( top, foot, t ), H - B ], [ - X + lean * t + lerp( top, foot, t ), H - B ], [ - X + lean + foot, - 2 ], [ - X + lean, - 2 ] ]; pts.forEach( ( q, i ) => sh[ i ? 'lineTo' : 'moveTo' ]( ...q ) ); sh.closePath();
 		const D = B * 0.42, geo = new THREE.ExtrudeGeometry( sh, { depth: D, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 } ); geo.translate( 0, 0, - D / 2 );
-		const pg = positionGeometry, map = texture( tex, vec2( pg.x.mul( sign( normalGeometry.z ) ).div( W ).add( 0.5 ), pg.y.div( H ) ) ).rgb, face = new THREE.MeshStandardNodeMaterial( { roughness: 0.5 } ), body = new THREE.MeshStandardNodeMaterial( { color: st.side, roughness: 0.55 } ); face.colorNode = map; face.emissiveNode = map.mul( st.glow );
+		const pg = positionGeometry, map = texture( tex, vec2( pg.x.mul( sign( normalGeometry.z ) ).div( W ).add( 0.5 ), pg.y.div( H ) ) ).rgb, face = new THREE.MeshStandardNodeMaterial( { roughness: 0.5 } ), body = new THREE.MeshStandardNodeMaterial( { color: ARCH.side, roughness: 0.55 } ); face.colorNode = map; face.emissiveNode = map.mul( ARCH.glow );
 		const cx = centerX( s ), grp = new THREE.Group(), feet = [ - X + lean, X - lean ].map( u => groundHeight( cx + u, s ) ); grp.position.set( cx, Math.max( ...feet ), - s ); grp.rotation.y = - Math.atan( ( centerX( s + 3 ) - centerX( s - 3 ) ) / 6 );
 		const put = ( q, m, x = 0, y = 0 ) => { const e = new THREE.Mesh( q, m ); e.position.set( x, y, 0 ); e.castShadow = e.receiveShadow = true; grp.add( e ); }; put( geo, [ face, body ] );
 		const block = new THREE.MeshStandardNodeMaterial( { color: 0x141b33, roughness: 0.7 } ); for ( const d of [ - 1, 1 ] ) put( new THREE.BoxGeometry( foot * 1.7, B * 0.3 + 1, D * 2.2 ), block, d * ( X - lean - foot / 2 ), groundHeight( cx + d * ( X - lean - foot / 2 ), s ) - Math.max( ...feet ) + B * 0.15 - 0.5 ); // Gewichte an den Fuessen
-		scene.add( grp ); arches.push( grp );
+		scene.add( grp );
 	};
 	arch( RUN0 + 13, 15, 5.4, 1.25, 1.7, 'START' ); arch( RUN1, 37, 10, 2.5, 3.4, 'ZIEL' );
 }

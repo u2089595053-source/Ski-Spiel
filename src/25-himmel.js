@@ -12,7 +12,8 @@ function makeSky() {
 		if ( k.ring ) { // 22-Grad-Ring mit Nebensonnen, wie er in Eisnebel entsteht
 			const ang = acos( dot( q, U.sun ).clamp( - 1, 1 ) ).mul( 180 / Math.PI ), r = ang.sub( 22 ), band = smoothstep( - 1.1, 0, r ).mul( exp( r.max( 0 ).mul( - 0.34 ) ) ), tint = mix( vec3( 1.5, 0.72, 0.42 ), vec3( 0.85, 1.05, 1.25 ), smoothstep( - 0.6, 2.2, r ) ), dogs = exp( q.y.sub( U.sun.y ).abs().mul( - 26 ) ); c.addAssign( tint.mul( band ).mul( dogs.mul( 2.6 ).add( 0.42 ) ).mul( k.ring ) ); c.addAssign( vec3( 1.2, 1.05, 0.85 ).mul( exp( ang.mul( - 0.22 ) ).mul( 0.9 ) ) ); }
 		c.assign( mix( c, hazeColor( q ), smoothstep( k.fogTo ?? 0.13, 0, q.y ).mul( k.fogMix ?? 0.6 ) ) );
-		return c.add( vec3( ...THEME.sunColor ).mul( pow( s, 300 ).mul( k.disc * 0.05 ).add( smoothstep( k.discSize ?? 0.99965, ( k.discSize ?? 0.99965 ) + 0.0002, s ).mul( k.disc ) ) ) );
+		if ( THEME.below ) c.assign( mix( c, mix( vec3( ...THEME.below.haze ), vec3( ...THEME.below.top ), pow( y, 0.7 ) ), U.deep ) );
+		return c.add( vec3( ...THEME.sunColor ).mul( U.deep.oneMinus() ).mul( pow( s, 300 ).mul( k.disc * 0.05 ).add( smoothstep( k.discSize ?? 0.99965, ( k.discSize ?? 0.99965 ) + 0.0002, s ).mul( k.disc ) ) ) );
 	} )();
 	return [ env, color ];
 }

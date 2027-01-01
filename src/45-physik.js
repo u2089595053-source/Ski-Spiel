@@ -104,8 +104,9 @@ const BARRIERS = [ ...NETS, ...WALLS ];
 function obstaclesStep( p ) {
 	const c = centerX( p.s ), u = p.x - c, over = p.y - groundHeight( p.x, p.s );
 	for ( const [ s0, s1, sd, off ] of BARRIERS ) { // Fangnetz federt zurueck
-		const edge = halfWidth( p.s ) + off - 0.35, pen = u * sd - edge; if ( p.s < s0 || p.s > s1 || pen < 0 || pen > 1.4 || over > 1.9 ) continue;
-		p.x = c + sd * edge; const out = p.vx * sd; if ( out > 0 ) { p.events.push( 'net' ); p.vx = - sd * out * 0.35; p.vs *= 0.86; p.yaw = Math.atan2( p.vx, p.vs ); if ( out > 13 ) crashRun( p, 'Netz' ); }
+		const edge = halfWidth( p.s ) + off - 0.35, pen = u * sd - edge, m = THEME.center ? ( centerX( p.s + 1 ) - centerX( p.s - 1 ) ) / 2 + sd * ( halfWidth( p.s + 1 ) - halfWidth( p.s - 1 ) ) / 2 : 0; if ( p.s < s0 || p.s > s1 || pen < 0 || pen > 1.4 || over > 1.9 ) continue;
+		p.x = c + sd * edge; const q = Math.hypot( 1, m ), out = ( p.vx - m * p.vs ) * sd / q, along = ( p.vx * m + p.vs ) / q * 0.86; // zerlegt in quer zum Rand und am Rand entlang
+		if ( out > 0 ) { p.events.push( 'net' ); p.vx = ( - sd * out * 0.35 + m * along ) / q; p.vs = ( sd * out * 0.35 * m + along ) / q; p.yaw = Math.atan2( p.vx, p.vs ); if ( out > 13 ) crashRun( p, 'Netz' ); }
 	}
 	if ( over < 7 ) for ( let k = Math.floor( p.s / 4 ) - 1, e = k + 2; k <= e; k ++ ) for ( const o of obstacles.get( k ) || [] ) {
 		const dx = p.x - o.x, ds = p.s - o.s, r = o.r + 0.3, q = dx * dx + ds * ds; if ( q > r * r ) continue;
@@ -118,7 +119,7 @@ function obstaclesStep( p ) {
 // Torlauf-Abschnitte: [Anfang, Wellenlaenge, Tore]. Je schneller die Stelle, desto weiter stehen die Tore auseinander.
 const AMP = 7, ZONES = THEME.gates ? [] : [ [ 15, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
 const zoneEnv = ( [ a, w, n ], s ) => sstep( a, a + 0.22 * w, s ) * ( 1 - sstep( a + ( n / 2 - 0.22 ) * w, a + n / 2 * w, s ) );
-const carveEnv = s => THEME.gates ? ( gates.some( g => g.s > s - 15 && g.s < s + 15 ) ? 1 : 0 ) : ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
+const carveEnv = s => THEME.town?.( s ) > 0.1 ? 1 : THEME.gates ? ( gates.some( g => g.s > s - 15 && g.s < s + 15 ) ? 1 : 0 ) : ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
 // eigene Torliste: weicher Bogen von Tormitte zu Tormitte
 const lateral = s => { if ( ! THEME.gates ) return zoneLateral( s ); const g = THEME.gates, i = g.findIndex( q => q[ 0 ] > s ); if ( i < 0 ) return g.length ? g.at( - 1 )[ 1 ] * ( 1 - sstep( 0, 40, s - g.at( - 1 )[ 0 ] ) ) : 0; const [ s0, c0 ] = i ? g[ i - 1 ] : [ g[ 0 ][ 0 ] - 30, 0 ], [ s1, c1 ] = g[ i ]; return lerp( c0, c1, 0.5 - 0.5 * Math.cos( Math.PI * clampN( ( s - s0 ) / ( s1 - s0 ), 0, 1 ) ) ); };
 const zoneLateral = s => ZONES.reduce( ( m, z ) => m + AMP * zoneEnv( z, s ) * Math.sin( ( s - z[ 0 ] ) * TAU / z[ 1 ] ), 0 );
@@ -129,6 +130,6 @@ const gates = []; for ( const [ a, w, n ] of ZONES ) for ( let k = 0; k < n; k +
 for ( const [ s, c, w ] of THEME.gates ?? [] ) { const sd = Math.sign( c ), u = sd * Math.abs( c ) - sd * w / 2; gates.push( { s, u, side: sd, w } ); }
 const BOT = { near: 7.4, look: 0.58, wide: 1.60, edge: 0.07, slip: 0.08, gain: 5.3, ...THEME.bot };
 function botInput( p ) {
-	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide + dodge( p.s + L ) * 1.15 - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
+	const L = BOT.near + speedOf( p ) * BOT.look, want = Math.atan2( centerX( p.s + L ) + lateral( p.s + L ) * BOT.wide * ( 1 - ( THEME.town?.( p.s + L ) ?? 0 ) ) + dodge( p.s + L ) * 1.15 - p.x, L ), e = wrapAngle( want - Math.atan2( p.vx, p.vs ) - p.edge * BOT.edge - p.slip * BOT.slip ); // rechnet die laufende Drehung voraus
  return { steer: clampN( e * BOT.gain, - 1, 1 ), tuck: carveEnv( p.s ) < 0.3 && carveEnv( p.s + 45 ) < 0.3 && Math.abs( dodge( p.s + 15 ) ) < 0.4, jump: false };
 }

@@ -79,16 +79,18 @@ const U = {
 	time: uniform( 0 ),
 	speed: uniform( 0 ),
 	sun: uniform( SUN ),
-	wind: uniform( new THREE.Vector3() )
+	wind: uniform( new THREE.Vector3() ),
+	deep: uniform( 0 ), dens: uniform( 0 ) // Wolkenmeer: 0 darueber, 1 darunter; Dichte des Dunsts
 };
 
 // ---------- Dunst: blau im Schatten, warm Richtung Sonne ----------
 const hazeColor = Fn( ( [ dir ] ) => {
 	const s = max( dot( dir, U.sun ), 0 );
-	return mix( vec3( ...THEME.haze[ 0 ] ), vec3( ...THEME.haze[ 1 ] ), smoothstep( - 0.25, 0.75, dot( dir, U.sun ) ) )
+	const c = mix( vec3( ...THEME.haze[ 0 ] ), vec3( ...THEME.haze[ 1 ] ), smoothstep( - 0.25, 0.75, dot( dir, U.sun ) ) )
 		.add( vec3( ...THEME.haze[ 2 ] ).mul( pow( s, 9 ) ) );
+	return THEME.below ? mix( c, vec3( ...THEME.below.haze ), U.deep ) : c;
 } );
-const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( - THEME.haze[ 3 ] ) ).oneMinus().mul( THEME.haze[ 4 ] ) ); };
+const hazeNode = () => { const v = positionWorld.sub( cameraPosition ), d = length( v ); return fog( hazeColor( v.div( d ) ), exp( d.mul( THEME.below ? U.dens.negate() : - THEME.haze[ 3 ] ) ).oneMinus().mul( THEME.below ? mix( float( THEME.haze[ 4 ] ), 0.97, U.deep ) : THEME.haze[ 4 ] ) ); };
 
 // Farben werden vor dem Zusammenfassen der 4 Messpunkte gestaucht. Sonst ueberstrahlt heller Schnee die Kantenglaettung.
 const squeeze = c => c.div( max( c.r, max( c.g, c.b ) ).add( 1 ) );

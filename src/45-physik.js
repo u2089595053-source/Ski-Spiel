@@ -7,7 +7,9 @@ const PHYS = {
 	glide: 0.030, glideIce: 0.016, glideDeep: 0.16, drag: 0.0041, dragTuck: 0.0019, edgeDrag: 0.9, longCarve: 2.6, scrub: 10,
 	jump: 3.3, jumpLip: 5.0, crashImpact: 11.5, crashAngle: 1.0, maxYaw: 1.25
 };
-const pisteIce = ( u, s ) => sstep( 0.60, 0.74, vnoise( u * 0.19 + 2.2, s * 0.054 + 7 ) ) * sstep( 17, 13, Math.abs( u ) );
+// Eis: rund um die Klamm grosse Flaechen, sonst nur wenige kleine
+const iceRich = s => sstep( 790, 830, s ) * ( 1 - sstep( 1010, 1045, s ) ), ICE_RARE = 0.20;
+const pisteIce = ( u, s ) => sstep( 0.60, 0.74, vnoise( u * 0.19 + 2.2, s * 0.054 + 7 ) - ICE_RARE * ( 1 - iceRich( s ) ) ) * sstep( 17, 13, Math.abs( u ) );
 
 function newRun( s = RUN0, v = 6 ) {
 	const x = centerX( s );
@@ -114,7 +116,7 @@ function obstaclesStep( p ) {
 
 // ---------- Ideallinie und einfacher Testfahrer ----------
 // Torlauf-Abschnitte: [Anfang, Wellenlaenge, Tore]. Je schneller die Stelle, desto weiter stehen die Tore auseinander.
-const AMP = 7, ZONES = [ [ RUN0, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
+const AMP = 7, ZONES = [ [ 15, 92, 5 ], [ 470, 120, 3 ], [ 1030, 144, 4 ] ];
 const zoneEnv = ( [ a, w, n ], s ) => sstep( a, a + 0.22 * w, s ) * ( 1 - sstep( a + ( n / 2 - 0.22 ) * w, a + n / 2 * w, s ) );
 const carveEnv = s => ZONES.reduce( ( m, z ) => Math.max( m, zoneEnv( z, s ) ), 0 );
 const lateral = s => ZONES.reduce( ( m, z ) => m + AMP * zoneEnv( z, s ) * Math.sin( ( s - z[ 0 ] ) * TAU / z[ 1 ] ), 0 );

@@ -1,0 +1,17 @@
+// Tests ohne Browser fuer Bestenliste, Tastenbelegung und Aufloesungsregler: node tools/test-menue.mjs
+import { readFileSync as r } from 'node:fs';
+const src = f => r( new URL( '../src/' + f, import.meta.url ), 'utf8' ), q = src( '05-qualitaet.js' ), M = new Function( src( '48-speicher.js' ) + q.slice( q.indexOf( '// ---------- Aufloesung nachregeln' ) ) + ';return { addScore, cleanScores, defaultKeys, cleanKeys, bindKey, actionOf, keyName, steadyFps, makeTuner, loadJson };' )();
+let bad = 0; const ok = ( n, c, i = '' ) => { if ( ! c ) bad ++; console.log( c ? 'ok    ' : 'FEHLER', n, i ); };
+{ let l = [], at = []; for ( const t of [ 60, 58, 61, 59, 62, 63, 64, 65, 66, 67, 70, 57 ] ) { const [ n, p ] = M.addScore( l, { t, m: 0, d: 1 } ); l = n; at.push( p ); } ok( 'Bestenliste sortiert, hoechstens zehn', l.length === 10 && l.every( ( e, i ) => ! i || l[ i - 1 ].t <= e.t ) && l[ 0 ].t === 57 && l[ 9 ].t === 66, l.map( e => e.t ).join() ); ok( 'Plaetze stimmen', at.join() === '1,1,3,2,5,6,7,8,9,10,0,1', at.join() ); }
+ok( 'kaputte Liste wird bereinigt', M.cleanScores( [ null, { t: 'x' }, { t: - 1 }, { t: 50 } ] ).length === 1 && M.cleanScores( 'quatsch' ).length === 0 ); ok( 'ohne Speicher kein Absturz', M.loadJson( 'x' ) === null );
+{ const d = M.defaultKeys(); let [ k, n ] = M.bindKey( d, 'left', 0, 'KeyY', 'z' ); ok( 'neue Taste mit deutscher Beschriftung', M.actionOf( k, 'KeyY' ) === 'left' && k.left[ 0 ][ 1 ] === 'Z' && ! M.actionOf( k, 'ArrowLeft' ) && n === '' );
+	[ k, n ] = M.bindKey( d, 'left', 0, 'ArrowRight', '' ); ok( 'belegte Taste tauscht', k.left[ 0 ][ 0 ] === 'ArrowRight' && k.right[ 0 ][ 0 ] === 'ArrowLeft' && n.includes( 'Getauscht' ), n );
+	[ k, n ] = M.bindKey( d, 'jump', 1, 'KeyR', 'r' ); ok( 'letzte Taste einer Aktion bleibt geschuetzt', k === d && n.includes( 'einzige' ), n ); [ k, n ] = M.bindKey( d, 'jump', 1, 'KeyS', 's' ); ok( 'Zweittaste wandert', M.actionOf( k, 'KeyS' ) === 'jump' && k.tuck[ 1 ] === null, n );
+	[ k ] = M.bindKey( d, 'left', 1, 'ArrowLeft', '' ); ok( 'gleiche Aktion: Plaetze tauschen', k.left[ 0 ][ 0 ] === 'KeyA' && k.left[ 1 ][ 0 ] === 'ArrowLeft' ); ok( 'Enter bleibt dem Menue', M.bindKey( d, 'jump', 0, 'Enter', 'Enter' )[ 0 ] === d );
+	ok( 'Speichern und Laden', JSON.stringify( M.cleanKeys( JSON.parse( JSON.stringify( d ) ) ) ) === JSON.stringify( d ) && JSON.stringify( M.cleanKeys( { left: 3 } ) ) === JSON.stringify( d ) ); }
+ok( 'einzelne Haenger zaehlen nicht', M.steadyFps( [ ...Array( 55 ).fill( 1 / 60 ), 0.06, 0.05 ] ) > 59 && M.steadyFps( Array( 45 ).fill( 1 / 45 ) ) < 46 );
+{ // Geraet, das bis zu einer Grenze 60 Bilder schafft
+	const sim = ( limit, sec, start, hiccup = () => false ) => { let s = start, downs = 0; const t = M.makeTuner( () => s, v => { if ( v < s ) downs ++; s = Math.min( 1.7, Math.max( 0.75, v ) ); } ), log = []; for ( let i = 0; i < sec; i ++ ) { t.step( hiccup( i ) ? 40 : s > limit( i ) ? 48 : 60 ); log.push( s ); } return { s, downs, log }; };
+	const a = sim( () => 9, 40, 1 ); ok( 'starkes Geraet: volle Aufloesung', a.s === 1.7 && a.downs === 0 ); const b = sim( () => 1.3, 600, 1 ); ok( 'mittleres Geraet pendelt selten', b.s > 1.1 && b.s <= 1.4 && b.downs <= 9, `${ b.s.toFixed( 2 ) }, ${ b.downs } mal runter in 10 min` );
+	const c = sim( i => i < 30 ? 0.5 : 9, 120, 1.2 ); ok( 'erholt sich nach schwacher Phase', c.s === 1.7, c.log.filter( ( _, i ) => i % 15 === 0 ).map( v => v.toFixed( 2 ) ).join( ' ' ) ); }
+console.log( bad ? bad + ' Fehler' : 'alle Tests bestanden' ); process.exit( bad ? 1 : 0 );

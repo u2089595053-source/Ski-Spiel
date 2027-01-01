@@ -101,7 +101,9 @@ const OUTFITS = [
 	{ name: 'Rot', a: 0xc8141c, b: 0x0b1a3a, c: 0xf2f3f5, bib: 0xf2f3f5, num: 0x10131a, hat: 0xd4121c, pom: 0xffffff, gear: 0xc8141c }
 ];
 const SUIT = Object.fromEntries( [ 'a', 'b', 'c', 'bib', 'num', 'hat', 'pom', 'gear' ].map( k => [ k, uniform( new THREE.Color( OUTFITS[ 0 ][ k ] ) ) ] ) );
-function setOutfit( i ) { for ( const k in SUIT ) SUIT[ k ].value.setHex( OUTFITS[ i ][ k ] ); }
+const SUIT_PARTS = [ [ 'a', 'Anzug' ], [ 'b', 'Streifen und Ski' ], [ 'c', 'Helle Flächen' ], [ 'bib', 'Trikot' ], [ 'num', 'Startnummer' ], [ 'hat', 'Mütze' ], [ 'pom', 'Bommel' ], [ 'gear', 'Bindung und Stöcke' ] ];
+function setColors( c ) { for ( const k in SUIT ) SUIT[ k ].value.setHex( c[ k ] ); }
+function setOutfit( i ) { setColors( OUTFITS[ i ] ); }
 
 function makeBibTexture() {
 	const [ c, g ] = canvas( 512, 512 ); g.fillStyle = '#000'; g.fillRect( 0, 0, 512, 512 ); g.fillStyle = '#0f0'; g.fillRect( 0, 0, 512, 62 ); g.fillRect( 0, 470, 512, 42 );

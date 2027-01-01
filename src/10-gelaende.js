@@ -1,5 +1,5 @@
 // ---------- Streckenverlauf. s = Meter bergab (Welt-z = -s), u = seitlicher Abstand zur Mittellinie ----------
-const S0 = - 70, S1 = 1640, RUN0 = 15, RUN1 = 1500;
+const S0 = - 100, S1 = 1640, RUN0 = - 12, RUN1 = 1500; // Start 50 m vor dem ersten Tor
 const DL = 900; // um so viel rueckt die ferne Landschaft talwaerts
 const slopeAt = s => 0.47 + 0.30 * bump( s, 330, 55 ) - 0.26 * bump( s, 245, 26 ) - 0.12 * bump( s, 470, 40 ) + 0.10 * bump( s, 560, 50 ) + 0.14 * bump( s, 705, 30 ) - 0.16 * bump( s, 765, 24 ) + 0.24 * bump( s, 838, 34 ) + 0.08 * bump( s, 950, 60 ) - 0.16 * bump( s, 1040, 30 ) + 0.10 * bump( s, 1190, 70 ) - 0.14 * bump( s, 1395, 24 ) + 0.18 * bump( s, 1458, 26 ) - 0.47 * sstep( 1500, 1550, s ) * ( 1 - sstep( 1606, 1650, s ) );
 const profile = ( () => {

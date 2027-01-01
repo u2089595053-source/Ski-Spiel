@@ -2,7 +2,7 @@
 import { readFileSync as r, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url';
 const src = f => r( new URL( '../src/' + f, import.meta.url ), 'utf8' ), a = src( '00-basis.js' ), three = pathToFileURL( ( process.env.THREE_DIR ?? 'node_modules/three' ) + '/build/three.core.js' ).href;
 const f = mkdtempSync( tmpdir() + '/phys-' ) + '/p.mjs';
-writeFileSync( f, `import * as THREE from '${ three }';\n` + a.slice( a.indexOf( 'const SUN =' ), a.indexOf( '// ---------- Kachelbare Rauschtextur' ) ).replace( /const MOBILE.*/, '' ) + src( '10-gelaende.js' ) + src( '45-physik.js' ) + src( '47-rennen.js' ) + '\nexport { newRace, raceStep, totalTime, clock, finishInput, gateOk, HAZARDS, RUN1, carveEnv, newRun, physicsStep, botInput, BOT, speedOf, gates, groundHeight, centerX, halfWidth, addObstacle, STEP, KICKERS, PHYS, wrapAngle };' );
+writeFileSync( f, `import * as THREE from '${ three }';\n` + a.slice( a.indexOf( 'const SUN =' ), a.indexOf( '// ---------- Kachelbare Rauschtextur' ) ).replace( /const MOBILE.*/, '' ) + src( '10-gelaende.js' ) + src( '45-physik.js' ) + src( '47-rennen.js' ) + '\nexport { pisteIce, newRace, raceStep, totalTime, clock, finishInput, gateOk, HAZARDS, RUN1, carveEnv, newRun, physicsStep, botInput, BOT, speedOf, gates, groundHeight, centerX, halfWidth, addObstacle, STEP, KICKERS, PHYS, wrapAngle };' );
 const P = await import( pathToFileURL( f ).href ); let bad = 0;
 const ok = ( name, c, info = '' ) => { if ( ! c ) bad ++; console.log( c ? 'ok    ' : 'FEHLER', name, info ); };
 const run = ( p, fn, T, each ) => { for ( let i = 0; i < T / P.STEP; i ++ ) { P.physicsStep( p, { steer: 0, tuck: false, jump: false, ...fn( p, i * P.STEP ) } ); if ( each ) each( p ); } return p; };
@@ -14,6 +14,10 @@ const kmh = p => P.speedOf( p ) * 3.6, log = [];
 	ok( 'Rennen bis ins Ziel', r.phase === 'ziel' && finite, `${ P.clock( r.time ) }, Spitze ${ top.toFixed( 0 ) } km/h, haerteste Landung ${ maxImp.toFixed( 1 ) }, ${ JSON.stringify( ev ) }` );
 	ok( 'Fahrzeit etwa 60 s', r.time > 50 && r.time < 70 ); ok( 'Testfahrer trifft alle Tore', r.missed === 0 && r.passed === P.gates.length, us.join( ' ' ) ); ok( 'kein Sturz', ! ev.crash ); ok( 'alle Schanzen heben ab', kick.every( k => k > 0.35 ), kick.map( k => k.toFixed( 1 ) + ' s' ).join( ', ' ) );
 	const s1 = p.s; for ( let i = 0; i < 120 * 9; i ++ ) P.physicsStep( p, P.finishInput( r, p ) ); ok( 'haelt im Auslauf an', P.speedOf( p ) === 0 && p.s < 1592 && ! p.crash, `nach ${ ( p.s - s1 ).toFixed( 0 ) } m` );
+}
+{ // Eis: in der Klamm wie gehabt, sonst selten
+	const share = ( a, b ) => { let n = 0, m = 0; for ( let s = a; s < b; s += 1 ) for ( let u = - 12; u <= 12; u += 0.5 ) { m ++; if ( P.pisteIce( u, s ) > 0.5 ) n ++; } return n / m; }, g = share( 830, 1010 ), o = ( share( 0, 790 ) * 790 + share( 1045, 1500 ) * 455 ) / 1245; ok( 'Eis ausserhalb der Klamm selten', o > 0.01 && o < 0.08 && g > 0.15, `Klamm ${ ( g * 100 ).toFixed( 0 ) } %, sonst ${ ( o * 100 ).toFixed( 1 ) } %` );
+	ok( 'Erstes Tor mit Anlauf', P.gates[ 0 ].s - P.newRun().s >= 45, `${ P.gates[ 0 ].s - P.newRun().s } m` );
 }
 { // Torwertung an beiden Raendern
 	const g = P.gates[ 0 ]; const t = [ - 0.5, 0.2, g.w - 0.2, g.w + 0.6 ].map( d => P.gateOk( g, g.u + d * g.side ) ); ok( 'Tor nur zwischen den Fahnen', t.join() === 'false,true,true,false' );

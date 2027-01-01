@@ -4,14 +4,15 @@ const view = { yaw: 0, pitch: 0, zoom: 1, pos: V3(), look: V3(), dir: V3( 0, - 0
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.12, 9000 );
 
 // ---------- Eingabe ----------
-const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowDown: 'tuck', KeyS: 'tuck', Space: 'jump', KeyR: 'restart', Escape: 'pause' };
+let keys = cleanKeys( loadJson( 'ski.belegung' ) ), sound = null; const cue = ( name, v ) => { if ( sound && ! state.bot ) sound.cue( name, v ); };
+const MENU_VIEW = { yaw: - 0.75, pitch: 0, zoom: 1.15 }, RIDER_VIEW = { yaw: 2.55, pitch: - 0.42, zoom: 0.74 };
 const held = { left: new Set(), right: new Set(), tuck: new Set(), jump: new Set() }; let jumpEdge = false;
 const press = ( a, src ) => { if ( a === 'jump' && ! held.jump.size ) jumpEdge = true; held[ a ]?.add( src );  }, release = src => { for ( const k in held ) held[ k ].delete( src ); };
 function readInput() {
 	if ( state.bot ) return botInput( state.run );
 	const i = { steer: ( held.right.size ? 1 : 0 ) - ( held.left.size ? 1 : 0 ), tuck: held.tuck.size > 0, jump: jumpEdge }; jumpEdge = false; return i;
 }
-function restart( phase = state.bot || window.skiManual ? 'lauf' : 'start' ) { state.run = newRun(); state.race = newRace( phase ); if ( phase !== 'lauf' ) state.run.vs = state.run.vy = 0; state.flash = state.fade = 0; view.yaw = phase === 'bereit' ? - 0.75 : 0; view.pitch = 0; view.zoom = phase === 'bereit' ? 1.15 : 1; state.shown = false; jumpEdge = false; state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
+function restart( phase = state.bot || window.skiManual ? 'lauf' : 'start' ) { state.run = newRun(); state.race = newRace( phase ); if ( phase !== 'lauf' ) state.run.vs = state.run.vy = 0; state.flash = state.fade = 0; Object.assign( view, phase === 'bereit' ? MENU_VIEW : { yaw: 0, pitch: 0, zoom: 1 } ); state.shown = false; jumpEdge = false; state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
 
 // Physik -> sichtbarer Zustand, einmal je Bild
 function syncState( dt ) {
@@ -42,7 +43,7 @@ function syncState( dt ) {
 	const puff = ( n, out0, up, size, al2 ) => { for ( let i = 0; i < n; i ++ ) { if ( R() > n - i ) break; const out = ( 1.5 + R() * 4.5 ) * out0, fw = 0.35 + R() * 0.3, j = ( R() - 0.3 ) * 1.1, tr = R() * dt; spray.emit( o.x - st.fwd.x * j - st.vel.x * tr, o.y + 0.05 - st.vel.y * tr, o.z - st.fwd.z * j - st.vel.z * tr, st.vel.x * fw + right.x * sd * out, st.vel.y * fw + 0.5 + R() * up, st.vel.z * fw + right.z * sd * out, size * ( 0.5 + R() ), 0.45 + R() * 0.75, al2, 0 ); } };
 	puff( cnt, 0.25 + power, 2.2 * power, 0.22 + 0.24 * power, 0.16 + 0.55 * Math.min( 1, power ) );
 	for ( let i = 0; i < cnt * 1.3; i ++ ) { if ( R() > cnt * 1.3 - i ) break; const out = ( 1 + R() * 7 ) * power, tr = R() * dt; spray.emit( o.x - st.fwd.x * R() * 0.7 - st.vel.x * tr, o.y + 0.03 - st.vel.y * tr, o.z - st.fwd.z * R() * 0.7 - st.vel.z * tr, st.vel.x * ( 0.5 + R() * 0.35 ) + right.x * sd * out, st.vel.y * 0.6 + 1 + R() * 4 * power, st.vel.z * ( 0.5 + R() * 0.35 ) + right.z * sd * out, 0.012 + R() * R() * 0.035, 0.3 + R() * 0.6, 0.9, 1 ); }
-	for ( const ev of p.events ) if ( ev === 'land' ) { st.shake = Math.min( 1, p.impact / 9 ); for ( let i = 0; i < 26; i ++ ) { const a = R() * TAU, q = 1 + R() * 3.5; spray.emit( st.pos.x + Math.cos( a ) * 0.3, st.pos.y + 0.05, st.pos.z + Math.sin( a ) * 0.3, st.vel.x * 0.55 + Math.cos( a ) * q, st.vel.y * 0.5 + 0.6 + R() * 2, st.vel.z * 0.55 + Math.sin( a ) * q, 0.3 + R() * 0.5, 0.5 + R() * 0.7, 0.55, 0 ); } } else if ( ev === 'crash' ) st.shake = 1;
+	for ( const ev of p.events ) if ( ev === 'land' ) { cue( 'land', Math.min( 1, p.impact / 9 ) ); st.shake = Math.min( 1, p.impact / 9 ); for ( let i = 0; i < 26; i ++ ) { const a = R() * TAU, q = 1 + R() * 3.5; spray.emit( st.pos.x + Math.cos( a ) * 0.3, st.pos.y + 0.05, st.pos.z + Math.sin( a ) * 0.3, st.vel.x * 0.55 + Math.cos( a ) * q, st.vel.y * 0.5 + 0.6 + R() * 2, st.vel.z * 0.55 + Math.sin( a ) * q, 0.3 + R() * 0.5, 0.5 + R() * 0.7, 0.55, 0 ); } } else if ( ev === 'crash' ) { st.shake = 1; cue( 'crash' ); }
 	p.events.length = 0; st.shake *= Math.exp( - dt * 5 );
 	spray.step( dt ); U.rider.value.copy( st.pos ); U.speed.value = st.v; U.wind.value.copy( st.vel ); updateTreeLod( st.s );
 	st.fade = Math.min( 1, st.fade + dt * 4 ); st.flash = Math.max( 0, st.flash - dt ); camStep( dt );
@@ -53,10 +54,10 @@ function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc
 function raceTick() {
 	const r = state.race, p = state.run;
 	if ( r.phase === 'bereit' ) return;
-	if ( r.phase === 'start' ) { jumpEdge = false; r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
+	if ( r.phase === 'start' ) { jumpEdge = false; const n = Math.ceil( r.wait / COUNT ); if ( n !== r.said ) { r.said = n; cue( 'tick' ); } r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; cue( 'los' ); Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
 	const s0 = p.s, x0 = p.x; physicsStep( p, r.phase === 'ziel' ? finishInput( r, p ) : readInput() ); raceStep( r, p, s0, x0 );
 	if ( r.phase === 'ziel' ) r.after = ( r.after ?? 0 ) + STEP;
-	for ( const e of r.events ) if ( e.type === 'verpasst' ) state.flash = 1.6; r.events.length = 0;
+	for ( const e of r.events ) { cue( e.type ); if ( e.type === 'verpasst' ) state.flash = 1.6; } r.events.length = 0;
 }
 
 // ---------- Kamera ----------
@@ -135,14 +136,20 @@ async function start() {
 
 	// ---------- Groesse und automatische Aufloesung ----------
 	// scale = gerechnete Pixel je CSS-Pixel; out = Pixel der Leinwand je CSS-Pixel
-	let scale = MOBILE ? 1.0 : 1.2, ceiling = 2, out = 1;
-	const resize = () => { const w = innerWidth, h = innerHeight; if ( ! w || ! h ) return; camera.aspect = w / h; camera.updateProjectionMatrix(); out = Math.min( devicePixelRatio, Math.max( 1, Math.sqrt( ( MOBILE ? 1.9e6 : 3.6e6 ) / ( w * h ) ) ) ); renderer.setPixelRatio( out ); renderer.setSize( w, h ); setScale( scale ); };
+	let scale = MOBILE ? 1.0 : 1.2, out = 1, warm = 4;
+	const resize = () => { const w = innerWidth, h = innerHeight; if ( ! w || ! h ) return; camera.aspect = w / h; frameView(); camera.updateProjectionMatrix(); out = Math.min( devicePixelRatio, Math.max( 1, Math.sqrt( ( MOBILE ? 1.9e6 : 3.6e6 ) / ( w * h ) ) ) ); renderer.setPixelRatio( out ); renderer.setSize( w, h ); setScale( scale ); };
 	const setScale = s => { scale = clampN( s, GFX.level ? 0.75 : 0.6, Math.min( out, SCALE_CAP[ GFX.level ] ) ); pipeline.setScale( scale / out ); };
+	const tuner = makeTuner( () => scale, s => setScale( s ) );
 	addEventListener( 'resize', resize );
-	const store = { get: k => { try { return localStorage.getItem( k ); } catch { return null; } }, set: ( k, v ) => { try { localStorage.setItem( k, v ); } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } } };
+	// Menues verdecken einen Teil des Bildes: der Fahrer rueckt in den freien Teil
+	let panel = '';
+	const frameView = () => {
+		const w = innerWidth, h = innerHeight, menu = state.race?.phase === 'bereit', wide = w > h; view.cut = true;
+		if ( panel ) camera.setViewOffset( w, h, wide ? - Math.min( w, 440 ) / 2 : 0, wide ? 0 : h * 0.27, w, h ); else if ( menu && wide ) camera.setViewOffset( w, h, - Math.min( w * 0.22, 190 ), 0, w, h ); else camera.clearViewOffset();
+	};
 	// ---------- Qualitaet ----------
 	const saveGfx = () => store.set( 'ski.grafik', JSON.stringify( { ...GFX, off: GFX.off } ) );
-	const applyGfx = () => { resolveFx(); sun.shadow.intensity = FX.shadow; if ( drawn ) pipeline.rebuild(); setScale( scale ); showGfx(); };
+	const applyGfx = () => { resolveFx(); sun.shadow.intensity = FX.shadow; if ( drawn ) pipeline.rebuild(); setScale( scale ); tuner.reset(); warm = 3; showGfx(); };
 	const showGfx = () => {
 		const name = ( GFX.mode === 'auto' ? `Automatisch (${ LEVELS[ GFX.level ] })` : LEVELS[ GFX.level ] ) + ( Object.keys( GFX.off ).length ? ', angepasst' : '' ); ui( 'gfx' ).textContent = 'Grafik: ' + name;
 		ui( 'levels' ).innerHTML = [ 'Automatisch', ...LEVELS ].map( ( n, i ) => `<button data-level="${ i - 1 }" aria-pressed="${ i ? GFX.mode !== 'auto' && GFX.level === i - 1 : GFX.mode === 'auto' }">${ n }</button>` ).join( '' );
@@ -150,7 +157,6 @@ async function start() {
 	};
 	ui( 'levels' ).onclick = e => { const b = e.target.closest( '[data-level]' ); if ( ! b ) return; const l = + b.dataset.level; GFX.off = {}; if ( l < 0 ) { GFX.mode = 'auto'; GFX.top = 2; } else { GFX.mode = 'fest'; GFX.level = l; } saveGfx(); applyGfx(); };
 	ui( 'effects' ).onclick = e => { const b = e.target.closest( '[data-fx]' ); if ( ! b ) return; const k = b.dataset.fx, want = ! FX[ k ]; delete GFX.off[ k ]; resolveFx(); if ( ( FX[ k ] > 0 ) !== want ) GFX.off[ k ] = ! want; saveGfx(); applyGfx(); ui( 'effects' ).querySelector( `[data-fx=${ k }]` ).focus(); };
-	ui( 'gfx' ).onclick = () => document.body.classList.add( 'gfx' ); ui( 'gfxBack' ).onclick = () => document.body.classList.remove( 'gfx' );
 	try { const g = JSON.parse( store.get( 'ski.grafik' ) ?? '{}' ); if ( [ 0, 1, 2 ].includes( g.level ) ) { GFX.level = g.level; GFX.top = [ 0, 1, 2 ].includes( g.top ) ? g.top : 2; GFX.mode = g.mode === 'fest' ? 'fest' : 'auto'; for ( const [ k ] of EFFECTS ) if ( typeof g.off?.[ k ] === 'boolean' ) GFX.off[ k ] = g.off[ k ]; } } catch { /* unlesbar: Standard */ }
 	// Automatik: erst die Aufloesung, dann die Stufe. Gewechselt wird zwischen zwei Laeufen, damit nichts ruckelt
 	let wish = 0, bad = 0, good = 0;
@@ -159,7 +165,7 @@ async function start() {
 		bad = fps < 52 && floorHit ? bad + 1 : 0; good = fps > 57 && atCap ? good + 1 : Math.max( 0, good - 1 ); if ( bad >= 3 && GFX.level > 0 ) wish = - 1; else if ( good >= 8 && GFX.level < GFX.top && ! wish ) wish = 1;
 		if ( wish < 0 && bad >= 3 && fps < 40 ) switchLevel();
 	};
-	const switchLevel = () => { if ( ! wish || GFX.mode !== 'auto' ) return; GFX.level += wish; if ( wish < 0 ) GFX.top = GFX.level; wish = bad = good = 0; ceiling = 2; saveGfx(); applyGfx(); };
+	const switchLevel = () => { if ( ! wish || GFX.mode !== 'auto' ) return; GFX.level += wish; if ( wish < 0 ) GFX.top = GFX.level; wish = bad = good = 0; saveGfx(); applyGfx(); };
 	applyGfx(); resize();
 
 	// ---------- Bild ----------
@@ -179,33 +185,73 @@ async function start() {
 	};
 
 	// ---------- Anzeige ----------
-	const KEY = 'ski.best.steilklamm', put = ( id, t ) => { const e = ui( id ); if ( e.textContent !== t ) e.textContent = t; }, best = () => { const b = Number( store.get( KEY ) ); return b > 0 ? b : null; };
+	const KEY = 'ski.zeiten.steilklamm.2', put = ( id, t ) => { const e = ui( id ); if ( e.textContent !== t ) e.textContent = t; };
+	let scores = cleanScores( loadJson( KEY ) );
+	const best = () => scores[ 0 ]?.t ?? null, day = d => d ? new Date( d ).toLocaleDateString( 'de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' } ) : '', board = ( n, me = 0 ) => scores.length ? `<table class="board"><tr><th>Platz</th><th>Zeit</th><th>Tore verpasst</th><th>Datum</th></tr>${ scores.slice( 0, n ).map( ( e, i ) => `<tr${ i + 1 === me ? ' class="me"' : '' }><td>${ i + 1 }</td><td>${ clock( e.t ) }</td><td>${ e.m }</td><td>${ day( e.d ) }</td></tr>` ).join( '' ) }</table>` : '<p>Noch keine Zeit. Fahr dein erstes Rennen.</p>';
 	let phase = '';
 	const hud = () => {
 		const r = state.race; put( 'speed', String( Math.round( state.v * 3.6 ) ) ); put( 'time', clock( r.time ) ); put( 'missed', state.flash > 0 ? `Tor verpasst  +${ PENALTY } s` : r.missed ? `${ r.missed } ${ r.missed === 1 ? 'Tor' : 'Tore' } verpasst` : '' ); ui( 'missed' ).classList.toggle( 'hot', state.flash > 0 );
 		put( 'count', r.phase === 'start' ? String( Math.ceil( r.wait / COUNT ) ) : r.phase === 'lauf' && r.time < 0.8 && ! state.bot ? 'Los!' : '' );
-		if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; if ( phase === 'bereit' ) put( 'bestStart', best() ? `Deine Bestzeit: ${ clock( best() ) }` : '' ); }
+		if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; frameView(); if ( phase === 'bereit' ) put( 'bestStart', best() ? `Bestzeit ${ clock( best() ) }` : '' ); }
 		if ( r.phase !== 'ziel' || state.shown || r.after < 1.8 || state.bot ) { document.body.classList.toggle( 'done', state.shown ); return; }
-		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old - 0.005; if ( top ) store.set( KEY, t.toFixed( 3 ) );
-		put( 'total', clock( t ) ); put( 'rDrive', clock( r.time ) ); put( 'rGates', `${ r.passed } von ${ gates.length }` ); put( 'rPen', `+${ r.missed * PENALTY } s` ); put( 'rBest', clock( top ? t : old ) ); put( 'newBest', top ? ( old ? `Neue Bestzeit, ${ ( old - t ).toFixed( 2 ).replace( '.', ',' ) } s schneller` : 'Deine erste Bestzeit' ) : `${ ( t - old ).toFixed( 2 ).replace( '.', ',' ) } s hinter deiner Bestzeit` ); document.body.classList.add( 'done' );
+		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old; let place; [ scores, place ] = addScore( scores, { t: Math.round( t * 1000 ) / 1000, m: r.missed, d: Date.now() } ); store.set( KEY, JSON.stringify( scores ) ); ui( 'topFive' ).innerHTML = board( 5, place );
+		put( 'total', clock( t ) ); put( 'rDrive', clock( r.time ) ); put( 'rGates', `${ r.passed } von ${ gates.length }` ); put( 'rPen', `+${ r.missed * PENALTY } s` ); put( 'rBest', clock( top ? t : old ) ); put( 'newBest', top ? ( old ? `Neue Bestzeit, ${ ( old - t ).toFixed( 2 ).replace( '.', ',' ) } s schneller` : 'Deine erste Bestzeit' ) : `${ place ? `Platz ${ place }, ` : '' }${ ( t - old ).toFixed( 2 ).replace( '.', ',' ) } s hinter deiner Bestzeit` ); document.body.classList.add( 'done' );
 	};
-	const after = () => { vpOld.copy( vp ); view.old = true; };
+	const after = () => { vpOld.copy( vp ); view.old = ! view.cut; view.cut = false; };
 
 	// ---------- Bedienung ----------
 	const el = renderer.domElement, pts = new Map(); let pinch = 0, tap = 0;
 	el.addEventListener( 'pointerdown', e => { pts.set( e.pointerId, [ e.clientX, e.clientY ] ); try { el.setPointerCapture( e.pointerId ); } catch {} const n = performance.now(); if ( pts.size === 1 ) { if ( n - tap < 300 ) resetView(); tap = n; } pinch = 0; } );
-	el.addEventListener( 'pointermove', e => { if ( ! state.paused ) return; const p = pts.get( e.pointerId ); if ( ! p ) return; const dx = e.clientX - p[ 0 ], dy = e.clientY - p[ 1 ]; p[ 0 ] = e.clientX; p[ 1 ] = e.clientY; if ( pts.size === 1 ) { view.yaw -= dx * 0.006; view.pitch = clampN( view.pitch + dy * 0.004, - 0.5, 1.1 ); } else if ( pts.size === 2 ) { const [ a, b ] = [ ...pts.values() ], d = Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ); if ( pinch ) view.zoom = clampN( view.zoom * pinch / d, 0.35, 3 ); pinch = d; } } );
+	el.addEventListener( 'pointermove', e => { if ( ! state.paused && panel !== 'fahrer' ) return; const p = pts.get( e.pointerId ); if ( ! p ) return; const dx = e.clientX - p[ 0 ], dy = e.clientY - p[ 1 ]; p[ 0 ] = e.clientX; p[ 1 ] = e.clientY; if ( pts.size === 1 ) { view.yaw -= dx * 0.006; view.pitch = clampN( view.pitch + dy * 0.004, - 0.5, 1.1 ); } else if ( pts.size === 2 ) { const [ a, b ] = [ ...pts.values() ], d = Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ); if ( pinch ) view.zoom = clampN( view.zoom * pinch / d, 0.35, 3 ); pinch = d; } } );
 	for ( const t of [ 'pointerup', 'pointercancel' ] ) el.addEventListener( t, e => { pts.delete( e.pointerId ); pinch = 0; } );
 	el.addEventListener( 'wheel', e => { e.preventDefault(); view.zoom = clampN( view.zoom * Math.exp( e.deltaY * 0.001 ), 0.35, 3 ); }, { passive: false } );
-	const pause = on => { if ( ( on ?? ! state.paused ) && ! bench && ! [ 'start', 'lauf' ].includes( state.race.phase ) && ! window.skiManual ) return; state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); document.body.classList.remove( 'showpad', 'gfx' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
-	const resetView = () => { view.yaw = view.pitch = 0; view.zoom = 1; };
-	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); }; ui( 'go' ).onclick = ui( 'again' ).onclick = () => { switchLevel(); restart(); };
-	let fit = 0; ui( 'outfit' ).onclick = () => { fit = ( fit + 1 ) % OUTFITS.length; setOutfit( fit ); ui( 'outfit' ).textContent = 'Outfit: ' + OUTFITS[ fit ].name; };
-	// Tastenstil: wechselbar, wird gemerkt (falls der Browser das Speichern erlaubt)
+	const pause = on => { if ( ( on ?? ! state.paused ) && ! bench && ! [ 'start', 'lauf' ].includes( state.race.phase ) && ! window.skiManual ) return; state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); openPanel( '' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
+	const resetView = () => Object.assign( view, panel === 'fahrer' ? RIDER_VIEW : state.race.phase === 'bereit' ? MENU_VIEW : { yaw: 0, pitch: 0, zoom: 1 } );
+	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); }; ui( 'quit' ).onclick = () => { pause( false ); restart( 'bereit' ); }; ui( 'toMenu' ).onclick = () => restart( 'bereit' ); ui( 'go' ).onclick = ui( 'again' ).onclick = () => { switchLevel(); restart(); };
+	// ---------- Menueseiten ----------
+	const PARENT = { gfx: 'einst', tasten: 'einst' }; let waiting = null;
+	const openPanel = name => {
+		const was = panel; if ( was === name ) return; panel = name; waiting = null; if ( name ) document.body.dataset.panel = name; else delete document.body.dataset.panel; PAGES[ name ]?.(); const el = name && document.querySelector( `[data-view=${ name }]` ); if ( el ) el.scrollTop = 0;
+		if ( name === 'fahrer' || was === 'fahrer' ) resetView(); frameView();
+	}, back = () => openPanel( PARENT[ panel ] ?? '' );
+	document.querySelectorAll( '[data-open]' ).forEach( b => b.addEventListener( 'click', () => openPanel( b.dataset.open ) ) ); document.querySelectorAll( '.back' ).forEach( b => b.addEventListener( 'click', back ) );
+	const buttons = ( id, sel, f ) => ui( id ).addEventListener( 'click', e => { const b = e.target.closest( `[data-${ sel }]` ); if ( b ) { const v = b.dataset[ sel ]; f( v, b ); ui( id ).querySelector( `[data-${ sel }="${ v }"]` )?.focus(); } } );
+	// Fahrer-Editor: Farben als Zahlen 0xRRGGBB
+	const PALETTE = [ 0xf2f5f8, 0x8b93a3, 0x3a3f4a, 0x111216, 0xd4121c, 0x8c1230, 0xff7a1a, 0xffc61a, 0x9fd62a, 0x14824a, 0x19b8a6, 0x2fb4f2, 0x0b52e0, 0x0b1a3a, 0x7a35d6, 0xf0569c ], hex = c => '#' + c.toString( 16 ).padStart( 6, '0' );
+	const suit = Object.fromEntries( SUIT_PARTS.map( ( [ k ] ) => [ k, OUTFITS[ 0 ][ k ] ] ) ), saved = loadJson( 'ski.fahrer' ); for ( const k in suit ) if ( Number.isInteger( saved?.[ k ] ) && saved[ k ] >= 0 && saved[ k ] <= 0xffffff ) suit[ k ] = saved[ k ]; setColors( suit );
+	let part = 'a'; const wear = () => { setColors( suit ); store.set( 'ski.fahrer', JSON.stringify( suit ) ); showSuit(); };
+	const showSuit = () => {
+		ui( 'presets' ).innerHTML = OUTFITS.map( ( o, i ) => `<button data-preset="${ i }" aria-pressed="${ SUIT_PARTS.every( ( [ k ] ) => o[ k ] === suit[ k ] ) }">${ o.name }</button>` ).join( '' );
+		ui( 'parts' ).innerHTML = SUIT_PARTS.map( ( [ k, n ] ) => `<button data-part="${ k }" aria-pressed="${ k === part }"><i style="background:${ hex( suit[ k ] ) }"></i>${ n }</button>` ).join( '' );
+		ui( 'palette' ).innerHTML = PALETTE.map( c => `<button data-color="${ c }" aria-label="Farbe ${ hex( c ) }" aria-pressed="${ suit[ part ] === c }" style="background:${ hex( c ) }"></button>` ).join( '' ); ui( 'colorPick' ).value = hex( suit[ part ] );
+	};
+	buttons( 'presets', 'preset', i => { for ( const k in suit ) suit[ k ] = OUTFITS[ i ][ k ]; wear(); } ); buttons( 'parts', 'part', k => { part = k; showSuit(); } ); buttons( 'palette', 'color', c => { suit[ part ] = + c; wear(); } ); ui( 'colorPick' ).addEventListener( 'input', e => { suit[ part ] = parseInt( e.target.value.slice( 1 ), 16 ); wear(); } );
+	// Bestzeiten: Loeschen erst beim zweiten Antippen
+	let sure = false; const showScores = () => { ui( 'scores' ).innerHTML = board( SCORE_MAX ); ui( 'wipe' ).hidden = ! scores.length; ui( 'wipe' ).textContent = sure ? 'Wirklich alle Zeiten löschen?' : 'Liste löschen'; };
+	ui( 'wipe' ).onclick = () => { if ( sure ) { scores = []; store.set( KEY, '[]' ); put( 'bestStart', '' ); } sure = ! sure; showScores(); };
+	// Touch-Tasten: drei Stile
 	let padStyle = + ( store.get( 'ski.tasten' ) ?? 1 ); if ( ! PADS[ padStyle ] ) padStyle = 1;
-	const drawPad = () => { ui( 'pad' ).className = 's' + padStyle; ui( 'pad' ).innerHTML = padHTML( padStyle ); ui( 'padStyle' ).textContent = 'Tasten: ' + PADS[ padStyle ]; }; drawPad();
-	ui( 'padStyle' ).onclick = () => { padStyle = ( padStyle + 1 ) % PADS.length; store.set( 'ski.tasten', padStyle ); drawPad(); document.body.classList.add( 'showpad' ); };
-	addEventListener( 'keydown', e => { if ( e.code === 'Enter' && ! e.repeat && ! state.paused && e.target.tagName !== 'BUTTON' && ( state.race.phase === 'bereit' || state.shown ) ) { restart(); return; } const a = KEYS[ e.code ]; if ( ! a || e.metaKey || e.ctrlKey || e.altKey ) return; if ( state.paused && a !== 'pause' && a !== 'restart' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code ); } );
+	const drawPad = () => { ui( 'pad' ).className = 's' + padStyle; ui( 'pad' ).innerHTML = padHTML( padStyle ); }; drawPad();
+	const showPads = () => { ui( 'padStyles' ).innerHTML = PADS.map( ( n, i ) => `<button data-pad="${ i }" aria-pressed="${ i === padStyle }">${ padHTML( i ).split( '</svg>' )[ 0 ] }</svg>${ n }</button>` ).join( '' ); };
+	buttons( 'padStyles', 'pad', i => { padStyle = + i; store.set( 'ski.tasten', padStyle ); drawPad(); showPads(); } );
+	// Tastatur: Feld antippen, dann Taste druecken
+	const showBinds = () => { ui( 'binds' ).innerHTML = ACTIONS.map( ( [ a, n ] ) => `<span>${ n }</span>` + [ 0, 1 ].map( i => `<button data-bind="${ a }.${ i }"${ waiting === a + '.' + i ? ' class="wait"' : '' } aria-label="${ n }, Taste ${ i + 1 }">${ waiting === a + '.' + i ? 'Drücke …' : keys[ a ][ i ]?.[ 1 ] ?? '–' }</button>` ).join( '' ) ).join( '' ); };
+	buttons( 'binds', 'bind', v => { waiting = waiting === v ? null : v; put( 'bindNote', waiting ? 'Drücke die neue Taste. Esc bricht ab.' : '' ); showBinds(); } );
+	const saveKeys = ( k, note ) => { keys = k; waiting = null; store.set( 'ski.belegung', JSON.stringify( k ) ); put( 'bindNote', note ); showBinds(); }; ui( 'bindReset' ).onclick = () => saveKeys( defaultKeys(), 'Standard wiederhergestellt.' );
+	const capture = e => { e.preventDefault(); const [ a, i ] = waiting.split( '.' ), at = waiting; if ( e.code === 'Escape' && ! keys[ a ].some( q => q?.[ 0 ] === 'Escape' ) && a !== 'pause' ) { waiting = null; put( 'bindNote', '' ); showBinds(); } else saveKeys( ...bindKey( keys, a, + i, e.code || e.key, e.key ) ); ui( 'binds' ).querySelector( `[data-bind="${ at }"]` ).focus(); };
+	// Ton: startet erst nach der ersten Beruehrung, so verlangen es die Browser
+	let volume = + ( store.get( 'ski.ton' ) ?? 70 ); if ( ! ( volume >= 0 && volume <= 100 ) ) volume = 70;
+	const showVolume = () => { ui( 'volume' ).value = volume; put( 'volText', volume ? volume + ' %' : 'Aus' ); sound?.volume( volume / 100 ); }; ui( 'volume' ).addEventListener( 'input', e => { volume = + e.target.value; store.set( 'ski.ton', volume ); showVolume(); } ); ui( 'volume' ).addEventListener( 'change', () => cue( 'tor' ) );
+	const wake = () => { try { if ( ! sound ) { const C = window.AudioContext || window.webkitAudioContext; if ( ! C ) return; sound = makeSound( new C( { latencyHint: 'interactive' } ) ); showVolume(); } if ( sound.ctx.state !== 'running' ) sound.ctx.resume().catch( () => {} ); } catch ( e ) { console.warn( 'Ton nicht verfuegbar', e ); } };
+	for ( const t of [ 'pointerup', 'click', 'keydown' ] ) addEventListener( t, wake, { capture: true } );
+	const hear = () => { if ( ! sound || sound.ctx.state !== 'running' ) return; const p = state.run; sound.frame( { v: state.v, edge: p.edge, slip: p.slip, ice: pisteIce( p.x - centerX( p.s ), p.s ), deep: p.deep, fall: state.fall, air: p.air, on: ! state.paused && ! bench } ); };
+	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, einst: showVolume, tasten: () => { put( 'bindNote', '' ); showPads(); showBinds(); } };
+	addEventListener( 'keydown', e => {
+		if ( waiting ) { capture( e ); return; } if ( e.metaKey || e.ctrlKey && ! actionOf( keys, e.code ) ) return; const a = actionOf( keys, e.code );
+		if ( panel ) { if ( e.code === 'Escape' || a === 'pause' ) { e.preventDefault(); back(); } return; }
+		if ( e.code === 'Enter' && ! e.repeat && ! state.paused && e.target.tagName !== 'BUTTON' && ( state.race.phase === 'bereit' || state.shown ) ) { switchLevel(); restart(); return; }
+		if ( ! a || state.paused && a !== 'pause' && a !== 'restart' ) return; if ( state.race.phase === 'bereit' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code );
+	} );
 	addEventListener( 'keyup', e => release( e.code ) ); addEventListener( 'blur', () => { for ( const k in held ) held[ k ].clear(); } );
 	// Touch: ein Finger darf von links nach rechts rutschen, mehrere Finger gleichzeitig
 	const pad = ui( 'pad' ), hit = e => document.elementFromPoint( e.clientX, e.clientY )?.closest?.( '[data-act]' )?.dataset.act, show = () => pad.querySelectorAll( '[data-act]' ).forEach( b => b.classList.toggle( 'on', held[ b.dataset.act ].size > 0 ) );
@@ -220,33 +266,32 @@ async function start() {
 	const hide = f => { const l = ofKind( f ).filter( o => o.visible ); l.forEach( o => o.visible = false ); return () => l.forEach( o => o.visible = true ); };
 	let bench = null;
 	ui( 'bench' ).onclick = () => {
-		pause( false ); state.bot = true; restart(); ui( 'result' ).textContent = ''; const keep = scale, trees = new Set( treeGroups.flatMap( g => g.lods ) ), plain = new THREE.MeshStandardNodeMaterial( { color: 0xdde4ee } );
+		pause( false ); openPanel( '' ); state.bot = true; restart(); ui( 'result' ).textContent = ''; const keep = scale, trees = new Set( treeGroups.flatMap( g => g.lods ) ), plain = new THREE.MeshStandardNodeMaterial( { color: 0xdde4ee } );
 		const simple = m => () => { const l = ofKind( o => o.material === m ); l.forEach( o => o.material = plain ); return () => l.forEach( o => o.material = m ); };
 		bench = { i: - 1, t: 0, rows: [], keep, tests: [ [ 'Alles an', () => () => {} ], [ 'Ohne Bäume an der Piste', () => { for ( const t of trees ) t.layers.set( 5 ); return () => { for ( const t of trees ) { t.layers.set( 0 ); } for ( const g of treeGroups ) g.near = null; }; } ], [ 'Ohne fernen Wald', () => hide( o => o === farForest ) ], [ 'Ohne Fahrer', () => { rider.visible = false; return () => { rider.visible = true; }; } ], [ 'Schnee ohne Details', simple( snowM ) ], [ 'Berge ohne Details', simple( fm.material ) ], ...[ [ 'ao', 'Umgebungsschatten' ], [ 'rays', 'Lichtstrahlen' ], [ 'mirror', 'Spiegelung' ], [ 'blur', 'Bewegungsunschärfe' ] ].map( ( [ k, n ] ) => [ 'Ohne ' + n, () => { const was = FX[ k ]; FX[ k ] = 0; pipeline.rebuild(); return () => { FX[ k ] = was; pipeline.rebuild(); }; } ] ), [ 'Ohne Schneestaub', () => hide( o => o.renderOrder >= 5 ) ], [ 'Halbe Auflösung', () => { setScale( 0.75 ); return () => setScale( 1.5 ); } ] ] };
 		setScale( 1.5 ); document.body.classList.add( 'bench' );
 	};
 	const benchStep = ( dt, cpu ) => {
 		const b = bench; b.t += dt; if ( b.i >= 0 && b.t > 0.9 ) { b.n ++; b.sum += dt; b.cpu += cpu; }
-		if ( b.i >= 0 && b.t < 2.9 ) return; if ( b.i >= 0 ) { b.undo(); b.rows.push( `${ b.tests[ b.i ][ 0 ] }: ${ ( b.sum / Math.max( 1, b.n ) * 1000 ).toFixed( 1 ) } ms (Rechnen ${ ( b.cpu / Math.max( 1, b.n ) ).toFixed( 1 ) })` ); }
+		if ( b.i >= 0 && b.t < 2.9 ) return; if ( b.i >= 0 ) { b.undo(); if ( ! b.i ) b.full = b.sum / Math.max( 1, b.n ); b.rows.push( `${ b.tests[ b.i ][ 0 ] }: ${ ( b.sum / Math.max( 1, b.n ) * 1000 ).toFixed( 1 ) } ms (Rechnen ${ ( b.cpu / Math.max( 1, b.n ) ).toFixed( 1 ) })` ); }
 		b.i ++; b.t = b.n = b.sum = b.cpu = 0; ui( 'result' ).textContent = b.rows.join( '\n' );
 		if ( b.i < b.tests.length ) { b.undo = b.tests[ b.i ][ 1 ](); ui( 'benchNow' ).textContent = `Leistungstest ${ b.i + 1 }/${ b.tests.length }`; return; }
-		bench = null; state.bot = false; setScale( b.keep ); document.body.classList.remove( 'bench' ); ui( 'result' ).textContent = `${ backend }, ${ innerWidth }×${ innerHeight }, Pixel ${ devicePixelRatio }, Grafik ${ LEVELS[ GFX.level ] }\n` + b.rows.join( '\n' ); restart(); pause( true );
+		bench = null; state.bot = false; setScale( b.full < 0.0175 ? Math.max( b.keep, 1.5 ) : b.keep ); tuner.reset(); warm = 3; document.body.classList.remove( 'bench' ); ui( 'result' ).textContent = `${ backend }, ${ innerWidth }×${ innerHeight }, Pixel ${ devicePixelRatio }, Grafik ${ LEVELS[ GFX.level ] }\n` + b.rows.join( '\n' ); restart( 'bereit' ); openPanel( 'einst' );
 	};
 
 	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	window.skiDebug = { camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' );
 	if ( location.hash === '#test' || window.skiManual ) return;
-	let last = performance.now(), frames = 0, mark = last, low = 0, high = 0, warm = 4, cpuSum = 0;
+	let last = performance.now(), frames = 0, mark = last, cpuSum = 0, dts = [];
 	renderer.setAnimationLoop( () => {
-		const now = performance.now(), raw = ( now - last ) / 1000, dt = Math.min( 0.1, raw ); last = now; const c0 = performance.now(); moved = state.paused ? 0 : advance( dt ); draw(); after(); frames ++; cpuSum += performance.now() - c0;
-		if ( bench ) { benchStep( raw, performance.now() - c0 ); mark = now; frames = cpuSum = 0; return; }
+		const now = performance.now(), raw = ( now - last ) / 1000, dt = Math.min( 0.1, raw ); last = now; const c0 = performance.now(); moved = state.paused ? 0 : advance( dt ); draw(); after(); hear(); frames ++; dts.push( raw ); cpuSum += performance.now() - c0;
+		if ( bench ) { benchStep( raw, performance.now() - c0 ); mark = now; frames = cpuSum = 0; dts = []; return; }
 		if ( now - mark < 1000 ) return;
-		const fps = frames * 1000 / ( now - mark ); frames = 0; mark = now; ui( 'fps' ).innerHTML = `${ Math.round( fps ) } Bilder/s<span> · ${ backend } · ${ LEVELS[ GFX.level ] } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms</span>`; cpuSum = 0;
+		const fps = frames * 1000 / ( now - mark ), steady = steadyFps( dts ); dts = []; frames = 0; mark = now; ui( 'fps' ).innerHTML = `${ Math.round( fps ) } Bilder/s<span> · ${ backend } · ${ LEVELS[ GFX.level ] } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms</span>`; cpuSum = 0;
 		if ( warm > 0 ) { warm --; return; } // Anlauf-Ruckler nicht werten
-		judge( fps ); low = fps < 52 ? low + 1 : 0; high = fps > 57 ? high + 1 : 0; ceiling += 0.002;
-		if ( low >= 2 ) { ceiling = scale * 0.97; setScale( scale * 0.9 ); low = high = 0; } else if ( high >= 3 && scale * 1.07 < ceiling ) { setScale( scale * 1.07 ); high = 0; }
+		judge( steady ); tuner.step( steady );
 	} );
-	document.addEventListener( 'visibilitychange', () => { last = mark = performance.now(); frames = low = high = cpuSum = 0; warm = 2; if ( document.hidden && ! bench ) pause( true ); } );
+	document.addEventListener( 'visibilitychange', () => { last = mark = performance.now(); frames = cpuSum = 0; dts = []; warm = 2; if ( sound ) document.hidden ? sound.ctx.suspend() : sound.ctx.resume().catch( () => {} ); if ( document.hidden && ! bench ) pause( true ); } );
 }
 start().catch( e => { console.error( e ); document.body.classList.add( 'failed' ); ui( 'loadText' ).textContent = 'Das hat nicht geklappt: ' + e.message; } );

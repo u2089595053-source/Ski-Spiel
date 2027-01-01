@@ -255,7 +255,7 @@ function addArches() {
 		const block = new THREE.MeshStandardNodeMaterial( { color: 0x141b33, roughness: 0.7 } ); for ( const d of [ - 1, 1 ] ) put( new THREE.BoxGeometry( foot * 1.7, B * 0.3 + 1, D * 2.2 ), block, d * ( X - lean - foot / 2 ), groundHeight( cx + d * ( X - lean - foot / 2 ), s ) - Math.max( ...feet ) + B * 0.15 - 0.5 ); // Gewichte an den Fuessen
 		scene.add( grp );
 	};
-	arch( RUN0 + 13, 15, 5.4, 1.25, 1.7, 'START' ); arch( RUN1, 37, 10, 2.5, 3.4, 'ZIEL' );
+	arch( RUN0 + 12, 15, 5.4, 1.25, 1.7, 'START' ); arch( RUN1, 37, 10, 2.5, 3.4, 'ZIEL' );
 }
 
 // ---------- Holzhuetten am Pistenrand ----------

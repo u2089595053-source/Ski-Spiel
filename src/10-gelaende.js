@@ -43,6 +43,7 @@ function terrainHeight( x, s, fine = true ) {
 	y += ( vnoise( x * 0.055 + 40, s * 0.045 ) - 0.5 ) * ( 0.9 + 3.2 * out * ( 1 - 0.8 * tw ) );
 	if ( fine ) y += ( vnoise( x * 0.21, s * 0.17 + 9 ) - 0.5 ) * ( 0.22 + 0.75 * out * ( 1 - tw ) );
 	y += bump( a, 2.6, 2.1 ) * 0.75 * ( 1 - tw ); // Schneewall am Pistenrand
+	if ( THEME.bank && a > 1.6 && a < 20 ) y += 2.1 * THEME.bank( s ) * sstep( 1.7, 4.6, a ) * ( 1 - sstep( 9, 19, a ) ); // Wall fuer die Fans
 	const g = gorge( s ); if ( g > 0 && a > 0 ) y += g * ( 12 * sstep( 1.2, 8, a ) + 5 * sstep( 2, 7, a ) * vnoise( x * 0.16, s * 0.13 + 3 ) + 2.6 * sstep( 1.6, 4, a ) * ( vnoise( x * 0.05 + 7, s * 0.37 ) - 0.5 ) ) * ( 1 - sstep( 30, 75, a ) );
 	if ( a > 0 ) {
 		const near = 1 - sstep( 900, 1500, s - DL );

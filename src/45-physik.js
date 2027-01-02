@@ -5,7 +5,7 @@ const PHYS = {
 	turnSlow: 1.55, turnFast: 0.84, // Drehrate (rad/s) langsam / schnell
 	grip: 27, gripIce: 15, // groesste Querbeschleunigung
 	glide: 0.030, glideIce: 0.016, glideDeep: 0.16, drag: 0.0041, dragTuck: 0.0019, edgeDrag: 0.9, longCarve: 2.6, scrub: 10,
-	jump: 3.3, jumpLip: 5.0, crashImpact: 11.5, crashAngle: 1.0, maxYaw: 1.25, ...THEME.phys
+	jump: 3.3, jumpLip: 5.0, crashImpact: 11.5, crashAngle: 1.0, netCrash: 13, brake: 4, maxYaw: 1.25, ...THEME.phys
 };
 // Eis: rund um die Klamm grosse Flaechen, sonst nur wenige kleine
 const iceRich = s => THEME.walls ? 0 : sstep( 790, 830, s ) * ( 1 - sstep( 1010, 1045, s ) ), ICE_RARE = 0.20;
@@ -77,7 +77,7 @@ function physicsStep( p, inp, dt = STEP ) {
 	const sx = Math.sin( dir ), cz = Math.cos( dir ), along = new THREE.Vector3( sx, ( - n.x * sx + n.z * cz ) / n.y, - cz ).normalize();
 	const drift = sstep( 0.10, 0.60, Math.abs( slip ) ), mu = lerp( lerp( PHYS.glide, PHYS.glideIce, ice ), PHYS.glideDeep, deep );
 	let acc = - G * along.y - mu * G * n.y - lerp( PHYS.drag, PHYS.dragTuck, p.tuck ) * v * v - PHYS.edgeDrag * p.edge * p.edge - PHYS.scrub * drift;
-	if ( p.finish ) acc -= 4; // Auslauf
+	if ( p.finish ) acc -= PHYS.brake; // Auslauf
 	else if ( v < 7 ) acc += 4 * ( 1 - v / 7 ); // anschieben
 	// Lange, saubere Schwuenge werden allmaehlich etwas schneller, solange sich die Fahrt noch dreht
 	const clean = Math.abs( p.edge ) > 0.45 && Math.abs( slip ) < 0.13 && v > 9; p.hold = clean ? p.hold + dt : Math.max( 0, p.hold - dt * 4 );
@@ -104,9 +104,9 @@ const BARRIERS = [ ...NETS, ...WALLS ];
 function obstaclesStep( p ) {
 	const c = centerX( p.s ), u = p.x - c, over = p.y - groundHeight( p.x, p.s );
 	for ( const [ s0, s1, sd, off ] of BARRIERS ) { // Fangnetz federt zurueck
-		const edge = halfWidth( p.s ) + off - 0.35, pen = u * sd - edge, m = THEME.center ? ( centerX( p.s + 1 ) - centerX( p.s - 1 ) ) / 2 + sd * ( halfWidth( p.s + 1 ) - halfWidth( p.s - 1 ) ) / 2 : 0; if ( p.s < s0 || p.s > s1 || pen < 0 || pen > 1.4 || over > 1.9 ) continue;
+		const edge = halfWidth( p.s ) + off - 0.35, pen = u * sd - edge, m = THEME.center ? ( centerX( p.s + 1 ) - centerX( p.s - 1 ) ) / 2 + sd * ( halfWidth( p.s + 1 ) - halfWidth( p.s - 1 ) ) / 2 : 0; if ( p.s < s0 || p.s > s1 || pen < 0 || pen > 1.4 || over > ( THEME.netOver ?? 1.9 ) ) continue;
 		p.x = c + sd * edge; const q = Math.hypot( 1, m ), out = ( p.vx - m * p.vs ) * sd / q, along = ( p.vx * m + p.vs ) / q * 0.86; // zerlegt in quer zum Rand und am Rand entlang
-		if ( out > 0 ) { p.events.push( 'net' ); p.vx = ( - sd * out * 0.35 + m * along ) / q; p.vs = ( sd * out * 0.35 * m + along ) / q; p.yaw = Math.atan2( p.vx, p.vs ); if ( out > 13 ) crashRun( p, 'Netz' ); }
+		if ( out > 0 ) { p.events.push( 'net' ); p.vx = ( - sd * out * 0.35 + m * along ) / q; p.vs = ( sd * out * 0.35 * m + along ) / q; p.yaw = Math.atan2( p.vx, p.vs ); if ( out > PHYS.netCrash ) crashRun( p, 'Netz' ); }
 	}
 	if ( over < 7 ) for ( let k = Math.floor( p.s / 4 ) - 1, e = k + 2; k <= e; k ++ ) for ( const o of obstacles.get( k ) || [] ) {
 		const dx = p.x - o.x, ds = p.s - o.s, r = o.r + 0.3, q = dx * dx + ds * ds; if ( q > r * r ) continue;

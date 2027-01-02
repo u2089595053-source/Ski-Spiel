@@ -77,12 +77,12 @@ function camStep( dt ) {
 	if ( ! view.ready ) { view.ang = goal; view.angV = 0; view.slope = null; }
 	for ( let n = Math.ceil( dt / 0.01 ), h = dt / ( n || 1 ), w = CAM.spring; n > 0; n -- ) { view.angV += ( w * w * ( goal - view.ang ) - 2 * w * view.angV ) * h; view.ang += view.angV * h; }
 	const fx = Math.sin( view.ang ), fs = Math.cos( view.ang ), hang = ( terrainHeight( p.x + fx * L, p.s + fs * L, false ) - terrainHeight( p.x - fx * 4, p.s - fs * 4, false ) ) / ( L + 4 );
-	view.slope = view.slope === null ? hang : view.slope + ( hang - view.slope ) * k( p.air ? 0.8 : 2 ); view.dir.set( fx, view.slope, - fs ).normalize();
+	view.slope = view.slope === null ? hang : view.slope + ( hang - view.slope ) * k( p.air ? 0.8 : 2 ); view.dir.set( fx, view.slope * ( THEME.cam?.tilt ?? 1 ), - fs ).normalize();
 	const d = view.dir.clone().applyAxisAngle( V3( 0, 1, 0 ), view.yaw ), side = d.clone().cross( V3( 0, 1, 0 ) ).normalize(); d.applyAxisAngle( side, - view.pitch );
 	view.drop += ( ( p.air ? 0 : clampN( p.comp, 0, 3 ) * 0.05 ) - view.drop ) * k( 12 );
 	const focus = st.pos.clone().addScaledVector( st.up.clone().lerp( V3( 0, 1, 0 ), 0.75 ), 0.75 ), free = clampN( Math.abs( view.yaw ) + Math.abs( view.pitch ) * 2, 0, 1 ); focus.y -= view.drop;
-	const q = focus.clone().addScaledVector( d, - D ).add( V3( 0, lerp( 1.05, 0.25, free ) * view.zoom, 0 ) ), gh = groundHeight( q.x, - q.z ) + 0.55; if ( q.y < gh ) q.y = gh;
-	view.pos.copy( q ); view.look.copy( focus ).addScaledVector( d, lerp( port ? 5.5 : 5.0, 0, free ) ).add( V3( 0, lerp( port ? 1.9 : 2.2, 0.15, free ), 0 ) );
+	const q = focus.clone().addScaledVector( d, - D ).add( V3( 0, lerp( THEME.cam?.up ?? 1.05, 0.25, free ) * view.zoom, 0 ) ), gh = groundHeight( q.x, - q.z ) + 0.55; if ( q.y < gh ) q.y = gh;
+	view.pos.copy( q ); view.look.copy( focus ).addScaledVector( d, lerp( port ? 5.5 : 5.0, 0, free ) ).add( V3( 0, lerp( THEME.cam?.look ?? ( port ? 1.9 : 2.2 ), 0.15, free ), 0 ) );
 	view.roll += ( st.lean * CAM.roll * ( 1 - free ) - view.roll ) * k( 2.5 ); view.ready = true; applyCamera();
 }
 function applyCamera() {
@@ -133,7 +133,7 @@ async function start() {
 		const w = clampN( Math.floor( ( s - 10 ) / 300 ), 0, Math.max( 0, Math.floor( ( S1 - 700 ) / 300 ) ) ); if ( w === sunAt ) return; sunAt = w; const a = w * 300, mid = V3( centerX( a + 330 ), profile( a + 330 ), - a - 330 ), o = new THREE.Object3D(), p = V3();
 		sun.target.position.copy( mid ); sun.position.copy( mid ).addScaledVector( SUN, 400 ); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); o.quaternion.setFromRotationMatrix( new THREE.Matrix4().lookAt( sun.position, mid, sc.up ) ).invert(); box.makeEmpty();
 		for ( let s = a - 20; s <= a + 700; s += 12 ) for ( let u = - 50; u <= 46; u += 12 ) for ( const t of [ 0, 17 ] ) { const x = centerX( s ) + u; p.set( x, groundHeight( x, s ) + t, - s ).sub( sun.position ).applyQuaternion( o.quaternion ); box.expandByPoint( p ); }
-		Object.assign( sc, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max( 1, - box.max.z - 60 ), far: - box.min.z + 20 } ); sc.updateProjectionMatrix(); sun.shadow.needsUpdate = true;
+		Object.assign( sc, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max( 1, - box.max.z - 60 ), far: - box.min.z + 20 } ); sc.updateProjectionMatrix(); sun.shadow.needsUpdate = true; if ( fanShade ) fanShade.visible = true;
 	}; placeSun( RUN0 );
 	const mx = MOBILE ? 4096 : Math.min( 8192, 8192 ), ratio = ( box.max.y - box.min.y ) / ( box.max.x - box.min.x ); sun.castShadow = true; sun.shadow.mapSize.set( mx, clampN( Math.round( mx * ratio * 1.4 / 256 ) * 256, 1024, 4096 ) ); sun.shadow.bias = - 0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 1.6; sun.shadow.autoUpdate = false;
 
@@ -191,7 +191,7 @@ async function start() {
 	const draw = () => {
 		syncPhase(); // Bildausschnitt gehoert schon zum ersten Bild der neuen Phase
 		if ( state.paused ) camStep( 0 ); calcVP( vp ); if ( ! moved || ! view.old ) vpOld.copy( vp ); prevVP.value.copy( vpOld ); camWorld.value.copy( camera.matrixWorld ); projInv.value.copy( camera.projectionMatrixInverse ); dome.position.copy( camera.position );
-		weather(); placeSun( state.s ); blurAmount.value = moved ? 0.85 * STEP / moved : 0;
+		weather(); placeSun( state.s ); stepFans( state.s ); blurAmount.value = moved ? 0.85 * STEP / moved : 0;
 		tracks();
 		renderRiderShadow( renderer, scene, state.pos.clone().addScaledVector( state.up, 0.62 ).add( V3( state.up.x, 0, 0 ) ) );
 		if ( ghosts.size ) drawGhosts( renderer, camera, innerWidth, innerHeight ); pipeline.frame(); if ( FX.mirror && drawn ) mirror();
@@ -212,7 +212,7 @@ async function start() {
 		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old; let place; [ scores, place ] = addScore( scores, { t: Math.round( t * 1000 ) / 1000, m: r.missed, d: Date.now() } ); store.set( KEY, JSON.stringify( scores ) ); ui( 'topFive' ).innerHTML = board( 5, place );
 		put( 'total', clock( t ) ); put( 'rDrive', clock( r.time ) ); put( 'rGates', `${ r.passed } von ${ gates.length }` ); put( 'rPen', `+${ r.missed * PENALTY } s` ); put( 'rBest', clock( top ? t : old ) ); put( 'newBest', top ? ( old ? `Neue Bestzeit, ${ ( old - t ).toFixed( 2 ).replace( '.', ',' ) } s schneller` : 'Deine erste Bestzeit' ) : `${ place ? `Platz ${ place }, ` : '' }${ ( t - old ).toFixed( 2 ).replace( '.', ',' ) } s hinter deiner Bestzeit` ); document.body.classList.add( 'done' );
 	};
-	const after = () => { vpOld.copy( vp ); view.old = ! view.cut; view.cut = false; };
+	const after = () => { if ( fanShade ) fanShade.visible = false; vpOld.copy( vp ); view.old = ! view.cut; view.cut = false; };
 
 	// ---------- Bedienung ----------
 	const el = renderer.domElement, pts = new Map(); let pinch = 0, tap = 0;
@@ -328,10 +328,10 @@ async function start() {
 		const first = state.race.phase;
 		const culled = [], hidden = [], seen = new Set(), ranges = new Map(); for ( const g of treeGroups.slice( 0, 1 ) ) for ( const o of g.lods ) if ( ! o.visible ) { hidden.push( o ); o.visible = true; }
 		// Je Material und Bauart genuegt ein Dreieck: das uebersetzt alles, ohne die ganze Strecke zu zeichnen
-		scene.traverse( o => { if ( ! o.isMesh || ! o.frustumCulled ) return; const key = [ o.material.uuid, o.type, ! o.isInstancedMesh, o.receiveShadow, o.castShadow, ! o.instanceColor, Object.keys( o.geometry.attributes ) ].join(); if ( seen.has( key ) ) return; seen.add( key ); culled.push( o ); o.frustumCulled = false; if ( ! ranges.has( o.geometry ) ) { ranges.set( o.geometry, { ...o.geometry.drawRange } ); o.geometry.setDrawRange( 0, 3 ); } } );
+		scene.traverse( o => { if ( ! o.isMesh || ! o.frustumCulled ) return; const many = Array.isArray( o.material ), key = [ [ o.material ].flat().map( m => m.uuid ), o.type, ! o.isInstancedMesh, o.receiveShadow, o.castShadow, ! o.instanceColor, Object.keys( o.geometry.attributes ) ].join(); if ( seen.has( key ) ) return; seen.add( key ); culled.push( o ); o.frustumCulled = false; if ( ! many && ! ranges.has( o.geometry ) ) { ranges.set( o.geometry, { ...o.geometry.drawRange } ); o.geometry.setDrawRange( 0, 3 ); } } );
 		if ( live.possible ) for ( let i = 1; i < LIVE.max; i ++ ) addGhost( i, '', suit ).replay.push( openPose( packPose( 0, { ...state.run, x: state.run.x + i, s: state.run.s + 3 }, 0 ) ), 0 );
 		for ( let i = 0; i < 2; i ++ ) { if ( i ) restart( 'start' ); stepGhosts( 1 / 60, 0, state.run, camera ); draw(); await gpuDone(); await tell( i ? 'Gleich geht es los' : 'Licht wird gesetzt' ); }
-		dropGhosts(); for ( const o of culled ) o.frustumCulled = true; for ( const o of hidden ) o.visible = false; for ( const [ g, r ] of ranges ) g.setDrawRange( r.start, r.count ); sun.shadow.needsUpdate = true; restart( first ); draw(); after(); await gpuDone();
+		fanWarm = false; fanAt = 1e9; dropGhosts(); for ( const o of culled ) o.frustumCulled = true; for ( const o of hidden ) o.visible = false; for ( const [ g, r ] of ranges ) g.setDrawRange( r.start, r.count ); sun.shadow.needsUpdate = true; if ( fanShade ) fanShade.visible = true; restart( first ); draw(); after(); await gpuDone();
 	};
 	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) await prepare();
 	window.skiDebug = { live, prepare, offscreen() { target ??= new THREE.RenderTarget( innerWidth, innerHeight ); }, ghosts, addGhost, stepGhosts, dropGhosts, step, hud, spray, halfWidth, camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get player() { return player; }, get acts() { return acts; }, course: { gates, end: RUN1, key: KEY }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };

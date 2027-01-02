@@ -2,7 +2,7 @@
 
 Öffentlich: https://u2089595053-source.github.io/Ski-Spiel/
 
-3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 8**. Vier Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom).
+3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 8**. Fünf Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Streif (schnellste Abfahrt, Renntag mit Fans), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom).
 
 - Spielen: `dist/index.html` (eine Datei, Three.js kommt vom CDN)
 - Bauen: `node tools/build.mjs` fügt `src/` und `assets/` zusammen

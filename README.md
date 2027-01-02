@@ -1,4 +1,6 @@
-# Ski-Spiel
+# Alps Carve
+
+Öffentlich: https://u2089595053-source.github.io/Ski-Spiel/
 
 3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 8**. Vier Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom).
 

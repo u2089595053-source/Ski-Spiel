@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Abendfahrt</title>
+<meta name="description" content="3D-Skirennen im Browser: vier Strecken, gegen die Uhr oder live gegen bis zu drei Freunde.">
+<meta property="og:type" content="website"><meta property="og:title" content="Abendfahrt"><meta property="og:description" content="3D-Skirennen im Browser: vier Strecken, gegen die Uhr oder live gegen bis zu drei Freunde."><meta property="og:url" content="https://u2089595053-source.github.io/Ski-Spiel/"><meta property="og:image" content="https://u2089595053-source.github.io/Ski-Spiel/dist/vorschau.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="symbol.png"><link rel="apple-touch-icon" href="symbol.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#1b2440">
 <meta name="claude:search" content="3D-Skirennen gegen die Uhr auf vier Strecken: Abfahrt Steilklamm, Dorfabfahrt Wengen, Riesenslalom Adelboden durch das Wolkenmeer, Nachtslalom Schladming unter Polarlicht. Steuerung per Touch-Tasten oder Tastatur.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>
@@ -14,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2440; col
 #fade { opacity: 0; }
 #load { display: grid; place-content: center; gap: 8px; text-align: center; background: linear-gradient(#26345f, #b9788a 78%, #f0c8a4); transition: opacity .8s; padding: 24px; }
 #load h1 { margin: 0; font-size: clamp(36px, 9vw, 64px); line-height: 1; font-weight: 800; }
-#load p { margin: 0; }
+#load p { margin: 0; } #reload { display: none; justify-self: center; margin-top: 12px; min-height: 50px; padding: 0 26px; border: 0; border-radius: 10px; background: #ff7a1a; color: #1c0f02; font: inherit; font-size: 17px; font-weight: 700; pointer-events: auto; } .failed #reload { display: block; } .failed #load { opacity: 1; z-index: 50; pointer-events: auto; }
 .ready #load { opacity: 0; }
 #hud { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); text-align: right; pointer-events: none; text-shadow: 0 1px 8px #0b1330aa; }
 #hud b { display: block; font-size: 44px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -96,6 +100,13 @@ svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 3; stroke-line
 [data-phase=bereit] :is(#race, #hud, #pad, #pause), [data-phase=ziel] :is(#pad, #pause, #hud), .done #race, :is(.paused, .bench) :is(#race, #count, .panel) { display: none; }
 body:not(.ready) :is(#hud, #pad, #fps, #pause, #race, #count, .panel) { visibility: hidden; }
 </style>
+<script>
+// Auch ohne Spielcode eine Auskunft: Netz weg, Bibliothek nicht erreichbar oder Browser zu alt
+var tooOld = ! ( window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports( 'importmap' ) ), OLD = 'Dieser Browser ist zu alt für das Spiel. Aktualisiere ihn oder nimm einen anderen.';
+function loadFailed( text ) { if ( document.body.classList.contains( 'failed' ) ) return; document.body.classList.add( 'failed' ); document.getElementById( 'loadText' ).textContent = text; }
+addEventListener( 'error', function ( e ) { if ( e.target && e.target.type === 'module' ) loadFailed( tooOld ? OLD : 'Das Spiel konnte nicht geladen werden. Prüfe deine Internetverbindung.' ); }, true );
+if ( tooOld ) addEventListener( 'DOMContentLoaded', function () { loadFailed( OLD ); } );
+</script>
 <script type="importmap">{ "imports": {
 	"three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
 	"three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
@@ -128,7 +139,7 @@ body:not(.ready) :is(#hud, #pad, #fps, #pause, #race, #count, .panel) { visibili
 <section class="side" data-view="einst" aria-label="Einstellungen"><h2>Einstellungen</h2><button data-open="tasten" class="wide">Steuerung ändern</button><label class="vol"><span>Fahrgeräusche</span><output id="volText"></output><input type="range" id="volume" min="0" max="100" step="5"></label><h3>Musik</h3><div id="stations" class="seg two" role="group" aria-label="Musik"></div><label class="vol"><span>Musik-Lautstärke</span><output id="musText"></output><input type="range" id="musVol" min="0" max="100" step="5"></label><label id="addSongs">Lieder hinzufügen<input type="file" id="songFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac" multiple></label><p class="note" id="musNote" aria-live="polite"></p><div id="songs"></div><button id="skipSong" hidden>Nächstes Lied</button><p class="note">Deine Lieder bleiben auf diesem Gerät und werden nirgends hochgeladen.</p><button data-open="gfx" id="gfx" class="wide">Grafik</button><button id="bench" class="wide">Leistungstest (35 s)</button><pre id="result"></pre><button class="back">Zurück</button></section>
 <section class="side" data-view="tasten" aria-label="Steuerung"><h2>Steuerung</h2><h3>Touch-Tasten belegen</h3><div id="padMap" role="group" aria-label="Belegung der Touch-Tasten"></div><p class="note" id="mapNote" aria-live="polite"></p><h3>Größe</h3><div id="padSizes" class="seg" role="group" aria-label="Größe der Touch-Tasten"></div><h3>Stil</h3><div id="padStyles" role="group" aria-label="Stil der Touch-Tasten"></div><button id="mapReset">Touch-Tasten zurücksetzen</button><h3>Tastatur</h3><p class="note">Nur mit angeschlossener Tastatur: Feld antippen, dann Taste drücken.</p><div id="binds"></div><p class="note" id="bindNote" aria-live="polite"></p><button id="bindReset">Tastatur zurücksetzen</button><button class="back">Zurück</button></section>
 <section class="side" data-view="gfx" id="gfxMenu" aria-label="Grafik"><h2>Grafik</h2><div id="levels" role="group" aria-label="Qualitätsstufe"></div><div id="effects" role="group" aria-label="Einzelne Effekte"></div><button class="back">Zurück</button></section>
-<div id="load"><h1>Abendfahrt</h1><p id="loadText">Wird geladen</p></div>
+<div id="load"><h1>Abendfahrt</h1><p id="loadText">Wird geladen</p><button id="reload" onclick="location.reload()">Neu laden</button></div>
 <!-- Himmel: rocky_ridge_puresky von Poly Haven, CC0 -->
 <script type="text/plain" id="envData">%ENV%</script>
 <script type="text/plain" id="skyData">%SKY%</script>

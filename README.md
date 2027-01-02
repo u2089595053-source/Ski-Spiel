@@ -1,6 +1,6 @@
 # Ski-Spiel
 
-3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 7**. Vier Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom).
+3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 8**. Vier Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom).
 
 - Spielen: `dist/index.html` (eine Datei, Three.js kommt vom CDN)
 - Bauen: `node tools/build.mjs` fügt `src/` und `assets/` zusammen
@@ -12,6 +12,8 @@
 - Tests für Bestenliste, Tastenbelegung, Auflösungsregler: `node tools/test-menue.mjs`; Ton messen: `node tools/test-ton.mjs`
 - Live-Rennen, Regeln ohne Browser: `node tools/test-raum.mjs`; mit 2–4 Browserfenstern und eigenem Vermittler: `node tools/test-live.mjs <rennen|wechsel|fehler|vier> <ordner mit npm-paket peer> <bildordner> [strecke]`
 - Früherer Verbindungstest: `verbindungstest/` (PeerJS 1.5.5), automatischer Test: `node tools/test-verbindung.cjs <ordner mit npm-paket peer> <bildordner>`
+- Ladebildschirm übersetzt alles vorab: `THREE_DIR=<three-Paket> node tools/test-vorbereitung.mjs <webgl|webgpu> <strecke> [bildordner]`; Meldungen ohne Netz, bei altem Browser, bei entzogener Grafik: `node tools/test-notfall.mjs <bildordner>`
+- Symbol und Vorschaubild für den Link neu erzeugen: `node tools/bilder.mjs`
 - Testbilder: `node tools/shot.mjs <ordner> <webgpu|webgl> <BxH> "<name:meter:drehung:neigung:zoom>"`
 - WebGL 2 erzwingen: `#webgl` an die Adresse anhängen
 

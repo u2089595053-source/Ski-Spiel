@@ -16,13 +16,15 @@ function makeGhostShadow() {
 		ghostCam.position.copy( c ).addScaledVector( SUN, 8 ); ghostCam.lookAt( c ); ghostCam.updateMatrixWorld(); right.setFromMatrixColumn( ghostCam.matrixWorld, 0 ); up.setFromMatrixColumn( ghostCam.matrixWorld, 1 ); alpha.value = k;
 		for ( let j = 0, i = 0; j < NZ; j ++ ) for ( let n = 0; n < NX; n ++, i ++ ) { const f = lerp( - 0.9, len, j / ( NZ - 1 ) ), w = ( n / ( NX - 1 ) - 0.5 ) * SHADOW_SIZE, x = c.x + flat.x * f - flat.z * w, z = c.z + flat.z * f + flat.x * w, y = groundHeight( x, - z ) + 0.04; p.setXYZ( i, x, y, z ); d.set( x, y, z ).sub( c ); t.setXY( i, d.dot( right ) / SHADOW_SIZE + 0.5, 0.5 - d.dot( up ) / SHADOW_SIZE ); } p.needsUpdate = t.needsUpdate = true;
 		const o = scene.overrideMaterial, env = scene.environment; scene.overrideMaterial = shadowMat; scene.environment = null; renderer.setRenderTarget( rt ); renderer.setClearColor( 0x000000, 1 ); renderer.clear(); renderer.render( scene, ghostCam ); renderer.setRenderTarget( null ); scene.overrideMaterial = o; scene.environment = env;
-	}, free() { scene.remove( mesh ); geo.dispose(); m.dispose(); rt.dispose(); } };
+	} };
 }
-function addGhost( id, name, suit ) {
-	const q = cloneRider( suit ), tag = document.createElement( 'div' ), st = { lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: id * 7.3, airT: 0, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3(), last: null }; tag.textContent = name; document.getElementById( 'tags' ).append( tag ); q.g.visible = false; scene.add( q.g );
-	const G = { id, name, ...q, st, tag, replay: makeReplay(), shadow: makeGhostShadow(), pose: null }; G.shadow.mesh.visible = false; ghosts.set( id, G ); return G;
+// Figuren werden aufgehoben: neue muessten beim Rennstart erst uebersetzt werden
+const ghostPool = [], newGhost = colors => ( { ...cloneRider( colors ), shadow: makeGhostShadow() } );
+function addGhost( id, name, colors ) {
+	const q = ghostPool.pop() ?? newGhost( colors ), tag = document.createElement( 'div' ), st = { lean: 0, tuck: 0, comp: 0, air: 0, fall: 0, t: id * 7.3, airT: 0, pos: V3(), up: V3( 0, 1, 0 ), fwd: V3( 0, 0, - 1 ), vel: V3(), last: null }; tag.textContent = name; document.getElementById( 'tags' ).append( tag ); q.g.visible = false; scene.add( q.g );
+	q.look.suit = makeSuit( colors ); q.look.alpha = 1; const G = { id, name, ...q, st, tag, replay: makeReplay(), pose: null }; G.shadow.mesh.visible = false; ghosts.set( id, G ); return G;
 }
-function dropGhosts() { for ( const G of ghosts.values() ) { scene.remove( G.g ); G.g.traverse( o => o.skeleton?.dispose() ); G.shadow.free(); G.tag.remove(); } ghosts.clear(); }
+function dropGhosts() { for ( const G of ghosts.values() ) { G.g.visible = G.shadow.mesh.visible = false; G.tag.remove(); ghostPool.push( { g: G.g, parts: G.parts, look: G.look, shadow: G.shadow } ); } ghosts.clear(); }
 // Einmal je Bild: T = Rennzeit des Gastgebers in ms, me = eigener Fahrer
 function stepGhosts( dt, T, me, camera ) {
 	for ( const G of ghosts.values() ) {

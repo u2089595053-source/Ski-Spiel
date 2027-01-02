@@ -60,7 +60,7 @@ function makeLive( api ) {
 	const invite = /^#raum=([A-Za-z0-9]{5})(?:\.\w+)?$/.exec( location.hash )?.[ 1 ]; if ( invite ) { history.replaceState( null, '', location.pathname + location.search ); $( 'liveIn' ).value = cleanCode( invite ); $( 'liveNew' ).hidden = true; $( 'liveJoin' ).classList.add( 'main' ); } addEventListener( 'hashchange', () => { if ( location.hash.startsWith( '#raum=' ) ) location.reload(); } );
 	const back = invite ? null : temp.get(); $( 'live' ).disabled = ! possible; $( 'live' ).querySelector( 'small' ).textContent = possible ? 'bis zu 4 Fahrer' : 'nur über den öffentlichen Link';
 	return {
-		get on() { return !! room; }, get racing() { return !! room && racing; }, get room() { return room; }, get code() { return code; }, render, end,
+		possible, get on() { return !! room; }, get racing() { return !! room && racing; }, get room() { return room; }, get code() { return code; }, render, end,
 		init() { if ( ! possible ) return; if ( back && [ 'host', 'guest' ].includes( back.role ) && cleanCode( back.code ) === back.code && name ) { save = back; code = back.code; back.role === 'host' ? open( false ) : join( false ); } else if ( invite ) { temp.set( null ); api.open( 'live' ); } render(); },
 		wait() { return ( S().at - room.now() ) / 1000; }, // Sekunden bis zum Start
 		finish( r ) { room?.finish( Math.round( r.time * 1000 ) / 1000, r.missed ); }, dress() { room?.me( { name, suit: api.suit() } ); },

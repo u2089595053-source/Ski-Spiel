@@ -61,7 +61,7 @@ function advance( dt ) { acc = Math.min( acc + dt, live?.racing ? 0.5 : 0.1 ); l
 function raceTick() {
 	const r = state.race, p = state.run;
 	if ( r.phase === 'bereit' ) return;
-	if ( r.phase === 'start' ) { jumpEdge = false; const n = Math.ceil( r.wait / COUNT ); if ( n !== r.said && n < 4 ) { r.said = n; cue( 'tick' ); } r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; if ( r.wait < - 0.25 ) r.time = - r.wait; cue( 'los' ); Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
+	if ( r.phase === 'start' ) { jumpEdge = false; const n = Math.ceil( r.wait / COUNT ); if ( n !== r.said && n < 4 ) { r.said = n; cue( 'tick' ); } r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; if ( r.wait < - STEP ) r.time = - r.wait;/* zu spaet dran: die Uhr laeuft schon */ cue( 'los' ); Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
 	const s0 = p.s, x0 = p.x; physicsStep( p, r.phase === 'ziel' ? finishInput( r, p ) : readInput() ); raceStep( r, p, s0, x0 );
 	if ( r.phase === 'ziel' ) r.after = ( r.after ?? 0 ) + STEP;
 	for ( const e of r.events ) { cue( e.type ); if ( e.type === 'ziel' && live?.racing ) live.finish( r ); if ( e.type === 'verpasst' ) state.flash = 1.6; } r.events.length = 0;
@@ -96,6 +96,8 @@ async function start() {
 	const tell = async t => { ui( 'loadText' ).textContent = t; await new Promise( r => setTimeout( r, 20 ) ); };
 	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: location.hash === '#webgl' || !! window.skiWebGL } );
 	await renderer.init(); ui( 'stage' ).appendChild( renderer.domElement );
+	// Das Geraet kann dem Spiel die Grafik entziehen (zu wenig Speicher, lange im Hintergrund). Ein offener Raum verbindet sich nach dem Neuladen wieder
+	renderer.onDeviceLost = i => { console.warn( 'Grafik verloren', i?.message ); document.body.classList.remove( 'ready' ); loadFailed( 'Dein Gerät hat die Grafik angehalten. Lade das Spiel neu, dann geht es weiter.' ); };
 	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = THEME.exposure;
 	const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
 
@@ -171,10 +173,11 @@ async function start() {
 	const judge = fps => {
 		if ( GFX.mode !== 'auto' ) return; const floorHit = scale <= ( GFX.level ? 0.95 : 0.6 ), atCap = scale >= Math.min( out, SCALE_CAP[ GFX.level ] ) - 0.02;
 		bad = fps < 52 && floorHit ? bad + 1 : 0; good = fps > 57 && atCap ? good + 1 : Math.max( 0, good - 1 ); if ( bad >= 3 && GFX.level > 0 ) wish = - 1; else if ( good >= 8 && GFX.level < GFX.top && ! wish ) wish = 1;
-		if ( wish < 0 && bad >= 3 && fps < 40 ) switchLevel();
+		if ( wish && state.race.phase === 'bereit' || wish < 0 && bad >= 3 && fps < 40 ) switchLevel();
 	};
 	const switchLevel = () => { if ( ! wish || GFX.mode !== 'auto' ) return; GFX.level += wish; if ( wish < 0 ) GFX.top = GFX.level; wish = bad = good = 0; saveGfx(); applyGfx(); };
-	applyGfx(); resize();
+	applyGfx(); const sharp = loadJson( 'ski.schaerfe' ); if ( sharp?.level === GFX.level && sharp.scale > 0 && sharp.scale < 4 ) scale = sharp.scale; resize(); // Schaerfe vom letzten Mal statt jedes Mal hochtasten
+	let keptScale = scale; const keepScale = fps => { if ( fps > 57 && Math.abs( scale - keptScale ) > 0.04 ) { keptScale = scale; store.set( 'ski.schaerfe', JSON.stringify( { level: GFX.level, scale: Math.round( scale * 100 ) / 100 } ) ); } };
 
 	// ---------- Bild ----------
 	const vpOld = new THREE.Matrix4(), vp = new THREE.Matrix4(), calcVP = m => m.copy( camera.projectionMatrix ).multiply( camera.matrixWorldInverse ); let moved = 0;
@@ -186,6 +189,7 @@ async function start() {
 	const weather = () => { const B = THEME.below; if ( ! B ) return; const d = sstep( B.from, B.to, state.s ), L = ( a, b ) => lerp( a, b, d ); U.deep.value = d; U.dens.value = L( THEME.haze[ 3 ], B.density ) + B.peak * bump( state.s, B.to, 45 ); sun.intensity = L( THEME.sunPower, B.sunPower ); scene.environmentIntensity = L( THEME.env, B.env ); sun.shadow.intensity = FX.shadow * L( 1, 0.45 ); for ( const e of cloudDeck ) e.visible = d < 1; };
 	let target = null;
 	const draw = () => {
+		syncPhase(); // Bildausschnitt gehoert schon zum ersten Bild der neuen Phase
 		if ( state.paused ) camStep( 0 ); calcVP( vp ); if ( ! moved || ! view.old ) vpOld.copy( vp ); prevVP.value.copy( vpOld ); camWorld.value.copy( camera.matrixWorld ); projInv.value.copy( camera.projectionMatrixInverse ); dome.position.copy( camera.position );
 		weather(); placeSun( state.s ); blurAmount.value = moved ? 0.85 * STEP / moved : 0;
 		tracks();
@@ -199,10 +203,11 @@ async function start() {
 	let scores = cleanScores( loadJson( KEY ) );
 	const best = () => scores[ 0 ]?.t ?? null, day = d => d ? new Date( d ).toLocaleDateString( 'de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' } ) : '', board = ( n, me = 0 ) => scores.length ? `<table class="board"><tr><th>Platz</th><th>Zeit</th><th>Tore verpasst</th><th>Datum</th></tr>${ scores.slice( 0, n ).map( ( e, i ) => `<tr${ i + 1 === me ? ' class="me"' : '' }><td>${ i + 1 }</td><td>${ clock( e.t ) }</td><td>${ e.m }</td><td>${ day( e.d ) }</td></tr>` ).join( '' ) }</table>` : '<p>Noch keine Zeit. Fahr dein erstes Rennen.</p>';
 	let phase = '';
+	const syncPhase = () => { const r = state.race; if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; frameView(); if ( phase === 'bereit' ) put( 'bestStart', best() ? `Bestzeit ${ clock( best() ) }` : '' ); } };
 	const hud = () => {
 		const r = state.race; put( 'speed', String( Math.round( state.v * 3.6 ) ) ); put( 'time', clock( r.time ) ); put( 'missed', state.flash > 0 ? `Tor verpasst  +${ PENALTY } s` : r.missed ? `${ r.missed } ${ r.missed === 1 ? 'Tor' : 'Tore' } verpasst` : '' ); ui( 'missed' ).classList.toggle( 'hot', state.flash > 0 );
 		put( 'count', r.phase === 'start' ? r.wait > 3 * COUNT ? '' : String( Math.ceil( r.wait / COUNT ) ) : r.phase === 'lauf' && r.time < 0.8 && ! state.bot ? 'Los!' : '' );
-		if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; frameView(); if ( phase === 'bereit' ) put( 'bestStart', best() ? `Bestzeit ${ clock( best() ) }` : '' ); }
+		syncPhase();
 		if ( r.phase !== 'ziel' || state.shown || r.after < 1.8 || state.bot ) { document.body.classList.toggle( 'done', state.shown ); return; }
 		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old; let place; [ scores, place ] = addScore( scores, { t: Math.round( t * 1000 ) / 1000, m: r.missed, d: Date.now() } ); store.set( KEY, JSON.stringify( scores ) ); ui( 'topFive' ).innerHTML = board( 5, place );
 		put( 'total', clock( t ) ); put( 'rDrive', clock( r.time ) ); put( 'rGates', `${ r.passed } von ${ gates.length }` ); put( 'rPen', `+${ r.missed * PENALTY } s` ); put( 'rBest', clock( top ? t : old ) ); put( 'newBest', top ? ( old ? `Neue Bestzeit, ${ ( old - t ).toFixed( 2 ).replace( '.', ',' ) } s schneller` : 'Deine erste Bestzeit' ) : `${ place ? `Platz ${ place }, ` : '' }${ ( t - old ).toFixed( 2 ).replace( '.', ',' ) } s hinter deiner Bestzeit` ); document.body.classList.add( 'done' );
@@ -309,16 +314,27 @@ async function start() {
 
 	// ---------- Live-Rennen ----------
 	live = makeLive( { open: openPanel, suit: () => ( { ...suit } ), toTrack, home() { if ( state.race.phase === 'bereit' ) openPanel( '' ); else if ( state.shown || state.paused ) { pause( false ); restart( 'bereit' ); } }, start( lane ) {
-		pause( false ); openPanel( '' ); switchLevel(); state.bot = false; restart( 'start' ); const p = state.run; p.x += lane; p.y = groundHeight( p.x, p.s ); view.ready = false; syncState( 1 / 60 );
+		pause( false ); openPanel( '' ); warm = 2; state.bot = false; restart( 'start' ); const p = state.run; p.x += lane; p.y = groundHeight( p.x, p.s ); view.ready = false; syncState( 1 / 60 );
 	} } );
 	// Ein Schritt in Echtzeit. Im Live-Rennen gilt die gemeinsame Uhr: wer haengt, verliert Zeit
 	const step = raw => {
-		const dt = Math.min( live.racing ? 0.5 : 0.1, raw ), r = state.race; if ( live.racing ) { if ( r.phase === 'start' ) r.wait = live.wait(); else if ( r.phase === 'lauf' ) r.time += raw - dt; }
+		const dt = Math.min( live.racing ? 0.5 : 0.1, raw ), r = state.race; if ( live.racing ) { if ( r.phase === 'start' ) r.wait = live.wait() + dt; else if ( r.phase === 'lauf' ) r.time += raw - dt; }
 		const m = state.paused && ! live.racing ? 0 : advance( dt ); live.step( dt, camera ); return m;
 	};
 
-	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { live, ghosts, addGhost, stepGhosts, dropGhosts, step, hud, spray, halfWidth, camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get player() { return player; }, get acts() { return acts; }, course: { gates, end: RUN1, key: KEY }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	// Alles einmal unsichtbar zeichnen, damit beim Fahren nichts mehr uebersetzt werden muss. Fertig ist erst, wenn auch die Grafikkarte fertig ist
+	const gpuDone = () => Promise.race( [ new Promise( r => setTimeout( r, 20000 ) ), renderer.backend.isWebGPUBackend ? renderer.backend.device.queue.onSubmittedWorkDone() : new Promise( r => { const gl = renderer.getContext(), f = gl.fenceSync( gl.SYNC_GPU_COMMANDS_COMPLETE, 0 ); gl.flush(); const look = () => { const s = f ? gl.clientWaitSync( f, 0, 0 ) : gl.CONDITION_SATISFIED; if ( s === gl.TIMEOUT_EXPIRED ) setTimeout( look, 15 ); else { gl.deleteSync( f ); r(); } }; look(); } ) ] );
+	const prepare = async () => {
+		const first = state.race.phase;
+		const culled = [], hidden = [], seen = new Set(), ranges = new Map(); for ( const g of treeGroups.slice( 0, 1 ) ) for ( const o of g.lods ) if ( ! o.visible ) { hidden.push( o ); o.visible = true; }
+		// Je Material und Bauart genuegt ein Dreieck: das uebersetzt alles, ohne die ganze Strecke zu zeichnen
+		scene.traverse( o => { if ( ! o.isMesh || ! o.frustumCulled ) return; const key = [ o.material.uuid, o.type, ! o.isInstancedMesh, o.receiveShadow, o.castShadow, ! o.instanceColor, Object.keys( o.geometry.attributes ) ].join(); if ( seen.has( key ) ) return; seen.add( key ); culled.push( o ); o.frustumCulled = false; if ( ! ranges.has( o.geometry ) ) { ranges.set( o.geometry, { ...o.geometry.drawRange } ); o.geometry.setDrawRange( 0, 3 ); } } );
+		if ( live.possible ) for ( let i = 1; i < LIVE.max; i ++ ) addGhost( i, '', suit ).replay.push( openPose( packPose( 0, { ...state.run, x: state.run.x + i, s: state.run.s + 3 }, 0 ) ), 0 );
+		for ( let i = 0; i < 2; i ++ ) { if ( i ) restart( 'start' ); stepGhosts( 1 / 60, 0, state.run, camera ); draw(); await gpuDone(); await tell( i ? 'Gleich geht es los' : 'Licht wird gesetzt' ); }
+		dropGhosts(); for ( const o of culled ) o.frustumCulled = true; for ( const o of hidden ) o.visible = false; for ( const [ g, r ] of ranges ) g.setDrawRange( r.start, r.count ); sun.shadow.needsUpdate = true; restart( first ); draw(); after(); await gpuDone();
+	};
+	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) await prepare();
+	window.skiDebug = { live, prepare, offscreen() { target ??= new THREE.RenderTarget( innerWidth, innerHeight ); }, ghosts, addGhost, stepGhosts, dropGhosts, step, hud, spray, halfWidth, camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get player() { return player; }, get acts() { return acts; }, course: { gates, end: RUN1, key: KEY }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
 	document.body.classList.add( 'ready' ); live.init();
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, cpuSum = 0, dts = [];
@@ -328,8 +344,8 @@ async function start() {
 		if ( now - mark < 1000 ) return;
 		const fps = frames * 1000 / ( now - mark ), steady = steadyFps( dts ); dts = []; frames = 0; mark = now; ui( 'fps' ).innerHTML = `${ Math.round( fps ) } Bilder/s<span> · ${ backend } · ${ LEVELS[ GFX.level ] } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms</span>`; cpuSum = 0;
 		if ( warm > 0 ) { warm --; return; } // Anlauf-Ruckler nicht werten
-		judge( steady ); tuner.step( steady );
+		judge( steady ); tuner.step( steady ); keepScale( steady );
 	} );
 	document.addEventListener( 'visibilitychange', () => { last = mark = performance.now(); frames = cpuSum = 0; dts = []; warm = 2; if ( sound ) document.hidden ? sound.ctx.suspend() : sound.ctx.resume().catch( () => {} ); if ( document.hidden && ! bench ) pause( true ); } );
 }
-start().catch( e => { console.error( e ); document.body.classList.add( 'failed' ); ui( 'loadText' ).textContent = 'Das hat nicht geklappt: ' + e.message; } );
+start().catch( e => { console.error( e ); loadFailed( 'Das hat nicht geklappt: ' + e.message ); } );

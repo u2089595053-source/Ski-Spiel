@@ -11,9 +11,7 @@ function buildStreif() {
 	const R = makeRandom( 21 ), list = [], inNet = ( s, sd ) => NETS.some( n => n[ 2 ] === sd && s > n[ 0 ] + 0.5 && s < n[ 1 ] - 0.5 );
 	for ( const [ a, b, rows, full ] of THEME.fans ) for ( const sd of [ - 1, 1 ] ) for ( let r = 0; r < rows; r ++ ) for ( let s = a + R(); s < b; s += 0.70 + R() * 0.40 ) {
 		if ( R() > full * ( 1 - r * 0.12 ) || ! inNet( s, sd ) || Math.abs( s - RUN1 ) < 7 || Math.abs( s - 4 ) < 8 ) continue;
-		const u = sd * ( halfWidth( s ) + 2.75 + r * 0.92 + R() * 0.35 ), x = centerX( s ) + u, q = R(), pose = q < 0.17 ? 0 : q < 0.40 ? 1 : q < 0.62 ? 2 : q < 0.72 ? 3 : q < 0.83 ? 4 : 5;
-		// Blick zur Piste, etwas bergauf, den Fahrern entgegen
-		list.push( [ x, groundAt( s, u ) - 0.03, - s, ( sd > 0 ? Math.PI / 2 : - Math.PI / 2 ) + sd * ( 0.45 + ( R() - 0.5 ) * 0.7 ), pose, r ] );
+		list.push( fanSpot( R, s, sd * ( halfWidth( s ) + 2.75 + r * 0.92 + R() * 0.35 ), r ) );
 	}
-	addFans( MOBILE ? list.filter( ( _, i ) => i % 3 ) : list ); addFlags( fanCrowd.filter( f => f.pose === 3 ).map( ( f, i ) => ( { ...f, flag: i * 5 % 8 } ) ) );
+	addFans( MOBILE ? list.filter( ( _, i ) => i % 3 ) : list ); addFlags( fanFlags() );
 }

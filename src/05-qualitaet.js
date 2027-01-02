@@ -25,7 +25,7 @@ function makeTuner( get, set ) {
 	let low = 0, high = 0, calm = 0, ceiling = Infinity, hold = 8, probing = false;
 	return { reset( h = 8 ) { low = high = calm = 0; ceiling = Infinity; hold = h; probing = false; }, step( fps ) {
 		const s = get(); low = fps < 54 ? low + 1 : 0; high = fps > 57 ? high + 1 : 0; calm = fps > 57 ? calm + 1 : 0;
-		if ( low >= 2 ) { if ( probing ) hold = Math.min( 120, hold * 2 ); probing = false; ceiling = s * 0.98; set( s * 0.92 ); low = high = calm = 0; return; }
+		if ( low >= 2 ) { if ( probing ) hold = Math.min( 120, hold * 2 ); probing = false; ceiling = s * 0.98; set( s * ( fps < 42 ? 0.80 : 0.92 ) ); low = high = calm = 0; return; }
 		if ( calm >= hold && s * 1.07 >= ceiling ) { if ( probing ) hold = Math.max( 4, hold / 2 ); ceiling = s * 1.07 + 0.001; probing = true; calm = 0; }
 		if ( high >= 3 && s * 1.07 < ceiling ) { set( s * 1.07 ); high = 0; }
 	} };

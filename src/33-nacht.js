@@ -21,5 +21,6 @@ function buildNight() {
 	const k = new Kit(), M = { iron: std( vec3( 0.02 ), { roughness: 0.5, metalness: 0.4 } ) }, spots = []; for ( let s = 20, i = 0; s < RUN1 + 60; s += 52, i ++ ) spots.push( [ s, i % 2 ? - 1 : 1, 13 ] );
 	for ( let i = 0; i < spots.length; i += 4 ) { floods( k, M, spots.slice( i, i + 4 ), [ 0.85, 1.0, 1.1 ] ); k.flush(); }
 	// Zuschauer saeumen nur die letzten Meter und den Zielraum
-	const R = makeRandom( 12 ), ppl = []; for ( const sd of [ - 1, 1 ] ) for ( let s = RUN1 - 70; s < RUN1 + 80; s += 0.75 ) for ( let r = 0; r < 2; r ++ ) if ( R() < 0.62 && Math.abs( s - RUN1 ) > 5 ) { const u = sd * ( halfWidth( s ) + 2.6 + r * 1.1 + R() * 0.4 ); ppl.push( [ centerX( s ) + u, groundAt( s, u ), - s ] ); } crowd( ppl );
+	const R = makeRandom( 12 ), ppl = []; for ( const sd of [ - 1, 1 ] ) for ( let s = RUN1 - 70; s < RUN1 + 80; s += 0.75 ) for ( let r = 0; r < 2; r ++ ) if ( R() < 0.62 && Math.abs( s - RUN1 ) > 5 ) { const u = sd * ( halfWidth( s ) + 2.6 + r * 1.1 + R() * 0.4 ); ppl.push( fanSpot( R, s, u, r ) ); }
+	addFans( ppl, 12 ); addFlags( fanFlags() );
 }

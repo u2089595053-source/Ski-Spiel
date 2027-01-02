@@ -36,7 +36,7 @@ const THEMES = {
 		phys: { edgeRate: 10, turnSlow: 2.1, turnFast: 1.45, grip: 30, drag: 0.0066, dragTuck: 0.0050, longCarve: 1.6, maxYaw: 1.15 }, rocks: [ 250, 410, 620, 850 ], huts: [ [ 1135, - 34 ], [ 1166, 37 ] ], build: () => buildNight()
 	},
 	streif: {
-		name: 'Streif', kind: 'Die schnellste Abfahrt', scoreKey: 'ski.zeiten.streif.1', hint: 'Volles Tempo und weite Sprünge: Geh in die Hocke, sooft du kannst. Fahre zwischen den zwei gleichfarbigen Fahnen durch. Jedes verpasste Tor kostet 3 Sekunden.',
+		name: 'Streif', kind: 'Die schnellste Abfahrt', scoreKey: 'ski.zeiten.streif.2', hint: 'Volles Tempo und weite Sprünge: Geh in die Hocke, sooft du kannst. Fahre zwischen den zwei gleichfarbigen Fahnen durch. Jedes verpasste Tor kostet 3 Sekunden.',
 		sun: [ 0.70, 0.42, - 0.35 ], sunColor: [ 1, 0.95, 0.85 ], sunPower: 9, sunFar: [ 0.7, 0.55, 0.3 ], env: 0.72, exposure: 0.46, haze: [ [ 0.36, 0.60, 1.15 ], [ 0.62, 0.82, 1.2 ], [ 0.5, 0.4, 0.25 ], 0.00008, 0.66 ], glow: [ 3.2, 2.8, 2.4 ], air: [ 1.1, 0.95, 0.75 ], spark: 0.9, puff: [ [ 0.5, 0.66, 1.0 ], [ 2.3, 2.2, 2.1 ] ], flakes: [ 1, 1, [ 1.25, 1.15, 1.1 ] ], sky: { top: [ 0.02, 0.12, 0.72 ], horizon: [ 0.50, 0.85, 1.45 ], ground: [ 0.65, 0.74, 0.92 ], halo: 3, clouds: 0.12, cloudColor: [ 1.9, 1.95, 2.05 ], disc: 45 }, grade: { sat: 1.20, cool: [ - 0.010, 0.0, 0.026 ], warm: [ 0.010, 0.003, - 0.004 ], contrast: 0.26 },
 		arch: [ '#9c0f18', '#d3161f', '#f2efe9' ], archSide: 0x9c0f18, end: 1900, half: s => 16 + 2 * Math.sin( s * 0.017 ),
 		center: bends( [ [ 250, - 26, 70 ], [ 400, 34, 75 ], [ 640, - 30, 90 ], [ 860, 24, 90 ], [ 1120, - 30, 95 ], [ 1330, 32, 90 ], [ 1620, - 24, 90 ] ] ),
@@ -44,7 +44,7 @@ const THEMES = {
 		slope: s => ( 0.50 + 0.36 * bump( s, 178, 48 ) - 0.14 * bump( s, 330, 45 ) + 0.26 * bump( s, 470, 65 ) - 0.20 * bump( s, 720, 60 ) + 0.26 * bump( s, 905, 60 ) - 0.12 * bump( s, 1180, 60 ) + 0.34 * bump( s, 1440, 60 ) + 0.34 * bump( s, 1765, 60 ) ) * ( 1 - sstep( 1900, 1960, s ) * ( 1 - sstep( 2006, 2050, s ) ) ),
 		kickers: [ { s: 128, u: 0, w: 8, h: 1.9, len: 17 }, { s: 850, u: 0, w: 8, h: 2.0, len: 18 }, { s: 1385, u: 0, w: 8, h: 2.1, len: 18 }, { s: 1712, u: 0, w: 9, h: 2.2, len: 19 } ],
 		nets: [ - 1, 1 ].flatMap( sd => [ [ 20, 1895, sd, 1.6 ], [ 1901, 1992, sd, 1.6 ] ] ), netOver: 30,
-		gates: [ 40, 95, 235, 320, 405, 490, 575, 660, 745, 820, 985, 1070, 1155, 1240, 1325, 1540, 1620, 1690, 1850 ].map( ( s, i ) => [ s, i % 2 ? - 4 : 4, 8 ] ), bot: { wide: 0.9 }, trees: 0.8, rocks: [ 250, 300, 500, 960, 1500 ], huts: [ [ 445, - 36 ], [ 690, 36 ], [ 1140, - 36 ] ],
+		gates: [ 40, - 95, 235, - 320, 405, - 490, 575, - 660, 745, 985, - 1070, 1155, - 1240, 1325, - 1540, 1620, 1850 ].map( s => [ Math.abs( s ), Math.sign( s ) * 4, 8 ] ), bot: { wide: 0.9 }, trees: 0.8, rocks: [ 250, 300, 500, 960, 1500 ], huts: [ [ 445, - 36 ], [ 690, 36 ], [ 1140, - 36 ] ],
 		// Verzeiht viel: nur grobe Fehler enden im Sturz. brake: staerkeres Abbremsen im Auslauf
 		cam: { tilt: 0.5, up: 2.1, look: 0.35 }, // flacher als der Hang: die Piste faellt sichtbar weg
 		phys: { crashImpact: 19, crashAngle: 1.45, netCrash: 24, brake: 6.5 },

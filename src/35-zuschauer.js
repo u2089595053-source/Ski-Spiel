@@ -101,3 +101,6 @@ function addFlags( list ) {
 	const fi = varying( fl.x ), i = floor( fi.add( 0.5 ) ), col = texture( tex, vec2( uv().x.mul( 0.98 ).add( 0.01 ).add( i.mod( 4 ) ).div( 4 ), uv().y.mul( 0.98 ).add( 0.01 ).add( floor( i.div( 4 ) ).oneMinus() ).div( 2 ) ) ).rgb; cm.colorNode = col.mul( varying( cos( ph ) ).mul( 0.16 ).add( 0.84 ) ); cm.emissiveNode = col.mul( 0.10 );
 	const pm = new THREE.MeshStandardNodeMaterial( { roughness: 0.5 } ); pm.colorNode = vec3( 0.55 ); place( g0.add( vec3( 0, 0.55, 0 ) ), pm ); make( cloth, cm ); make( pole, pm );
 }
+// Platz und Haltung eines Fans: Blick zur Piste, etwas bergauf, den Fahrern entgegen
+const fanSpot = ( R, s, u, row ) => { const q = R(), sd = Math.sign( u ); return [ centerX( s ) + u, groundAt( s, u ) - 0.03, - s, sd * ( Math.PI / 2 + 0.45 + ( R() - 0.5 ) * 0.7 ), q < 0.17 ? 0 : q < 0.40 ? 1 : q < 0.62 ? 2 : q < 0.72 ? 3 : q < 0.83 ? 4 : 5, row ]; };
+const fanFlags = () => fanCrowd.filter( f => f.pose === 3 ).map( ( f, i ) => ( { ...f, flag: i * 5 % 8 } ) );

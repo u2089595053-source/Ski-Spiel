@@ -146,7 +146,7 @@ async function start() {
 
 	// ---------- Groesse und automatische Aufloesung ----------
 	// scale = gerechnete Pixel je CSS-Pixel; out = Pixel der Leinwand je CSS-Pixel
-	let scale = MOBILE ? 1.0 : 1.2, out = 1, warm = 4;
+	let scale = SCALE_CAP[ GFX.level ] * 0.95, out = 1, warm = 4;
 	const resize = () => { const w = innerWidth, h = innerHeight; if ( ! w || ! h ) return; camera.aspect = w / h; frameView(); camera.updateProjectionMatrix(); out = Math.min( devicePixelRatio, Math.max( 1, Math.sqrt( ( MOBILE ? 1.9e6 : 3.6e6 ) / ( w * h ) ) ) ); renderer.setPixelRatio( out ); renderer.setSize( w, h ); setScale( scale ); };
 	const setScale = s => { scale = clampN( s, GFX.level ? 0.75 : 0.6, Math.min( out, SCALE_CAP[ GFX.level ] ) ); pipeline.setScale( scale / out ); };
 	const tuner = makeTuner( () => scale, s => setScale( s ) );

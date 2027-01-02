@@ -282,7 +282,7 @@ const THEMES = {
 		phys: { edgeRate: 10, turnSlow: 2.1, turnFast: 1.45, grip: 30, drag: 0.0066, dragTuck: 0.0050, longCarve: 1.6, maxYaw: 1.15 }, rocks: [ 250, 410, 620, 850 ], huts: [ [ 1135, - 34 ], [ 1166, 37 ] ], build: () => buildNight()
 	},
 	streif: {
-		name: 'Streif', kind: 'Die schnellste Abfahrt', scoreKey: 'ski.zeiten.streif.1', hint: 'Volles Tempo und weite Sprünge: Geh in die Hocke, sooft du kannst. Fahre zwischen den zwei gleichfarbigen Fahnen durch. Jedes verpasste Tor kostet 3 Sekunden.',
+		name: 'Streif', kind: 'Die schnellste Abfahrt', scoreKey: 'ski.zeiten.streif.2', hint: 'Volles Tempo und weite Sprünge: Geh in die Hocke, sooft du kannst. Fahre zwischen den zwei gleichfarbigen Fahnen durch. Jedes verpasste Tor kostet 3 Sekunden.',
 		sun: [ 0.70, 0.42, - 0.35 ], sunColor: [ 1, 0.95, 0.85 ], sunPower: 9, sunFar: [ 0.7, 0.55, 0.3 ], env: 0.72, exposure: 0.46, haze: [ [ 0.36, 0.60, 1.15 ], [ 0.62, 0.82, 1.2 ], [ 0.5, 0.4, 0.25 ], 0.00008, 0.66 ], glow: [ 3.2, 2.8, 2.4 ], air: [ 1.1, 0.95, 0.75 ], spark: 0.9, puff: [ [ 0.5, 0.66, 1.0 ], [ 2.3, 2.2, 2.1 ] ], flakes: [ 1, 1, [ 1.25, 1.15, 1.1 ] ], sky: { top: [ 0.02, 0.12, 0.72 ], horizon: [ 0.50, 0.85, 1.45 ], ground: [ 0.65, 0.74, 0.92 ], halo: 3, clouds: 0.12, cloudColor: [ 1.9, 1.95, 2.05 ], disc: 45 }, grade: { sat: 1.20, cool: [ - 0.010, 0.0, 0.026 ], warm: [ 0.010, 0.003, - 0.004 ], contrast: 0.26 },
 		arch: [ '#9c0f18', '#d3161f', '#f2efe9' ], archSide: 0x9c0f18, end: 1900, half: s => 16 + 2 * Math.sin( s * 0.017 ),
 		center: bends( [ [ 250, - 26, 70 ], [ 400, 34, 75 ], [ 640, - 30, 90 ], [ 860, 24, 90 ], [ 1120, - 30, 95 ], [ 1330, 32, 90 ], [ 1620, - 24, 90 ] ] ),
@@ -290,7 +290,7 @@ const THEMES = {
 		slope: s => ( 0.50 + 0.36 * bump( s, 178, 48 ) - 0.14 * bump( s, 330, 45 ) + 0.26 * bump( s, 470, 65 ) - 0.20 * bump( s, 720, 60 ) + 0.26 * bump( s, 905, 60 ) - 0.12 * bump( s, 1180, 60 ) + 0.34 * bump( s, 1440, 60 ) + 0.34 * bump( s, 1765, 60 ) ) * ( 1 - sstep( 1900, 1960, s ) * ( 1 - sstep( 2006, 2050, s ) ) ),
 		kickers: [ { s: 128, u: 0, w: 8, h: 1.9, len: 17 }, { s: 850, u: 0, w: 8, h: 2.0, len: 18 }, { s: 1385, u: 0, w: 8, h: 2.1, len: 18 }, { s: 1712, u: 0, w: 9, h: 2.2, len: 19 } ],
 		nets: [ - 1, 1 ].flatMap( sd => [ [ 20, 1895, sd, 1.6 ], [ 1901, 1992, sd, 1.6 ] ] ), netOver: 30,
-		gates: [ 40, 95, 235, 320, 405, 490, 575, 660, 745, 820, 985, 1070, 1155, 1240, 1325, 1540, 1620, 1690, 1850 ].map( ( s, i ) => [ s, i % 2 ? - 4 : 4, 8 ] ), bot: { wide: 0.9 }, trees: 0.8, rocks: [ 250, 300, 500, 960, 1500 ], huts: [ [ 445, - 36 ], [ 690, 36 ], [ 1140, - 36 ] ],
+		gates: [ 40, - 95, 235, - 320, 405, - 490, 575, - 660, 745, 985, - 1070, 1155, - 1240, 1325, - 1540, 1620, 1850 ].map( s => [ Math.abs( s ), Math.sign( s ) * 4, 8 ] ), bot: { wide: 0.9 }, trees: 0.8, rocks: [ 250, 300, 500, 960, 1500 ], huts: [ [ 445, - 36 ], [ 690, 36 ], [ 1140, - 36 ] ],
 		// Verzeiht viel: nur grobe Fehler enden im Sturz. brake: staerkeres Abbremsen im Auslauf
 		cam: { tilt: 0.5, up: 2.1, look: 0.35 }, // flacher als der Hang: die Piste faellt sichtbar weg
 		phys: { crashImpact: 19, crashAngle: 1.45, netCrash: 24, brake: 6.5 },
@@ -332,7 +332,7 @@ function makeTuner( get, set ) {
 	let low = 0, high = 0, calm = 0, ceiling = Infinity, hold = 8, probing = false;
 	return { reset( h = 8 ) { low = high = calm = 0; ceiling = Infinity; hold = h; probing = false; }, step( fps ) {
 		const s = get(); low = fps < 54 ? low + 1 : 0; high = fps > 57 ? high + 1 : 0; calm = fps > 57 ? calm + 1 : 0;
-		if ( low >= 2 ) { if ( probing ) hold = Math.min( 120, hold * 2 ); probing = false; ceiling = s * 0.98; set( s * 0.92 ); low = high = calm = 0; return; }
+		if ( low >= 2 ) { if ( probing ) hold = Math.min( 120, hold * 2 ); probing = false; ceiling = s * 0.98; set( s * ( fps < 42 ? 0.80 : 0.92 ) ); low = high = calm = 0; return; }
 		if ( calm >= hold && s * 1.07 >= ceiling ) { if ( probing ) hold = Math.max( 4, hold / 2 ); ceiling = s * 1.07 + 0.001; probing = true; calm = 0; }
 		if ( high >= 3 && s * 1.07 < ceiling ) { set( s * 1.07 ); high = 0; }
 	} };
@@ -1027,8 +1027,6 @@ const townMats = () => {
 	ice.normalNode = normalize( cameraViewMatrix.mul( vec4( normalize( normalWorldGeometry.add( vec3( fine.r.sub( 0.498 ).add( crack.r.sub( 0.498 ) ), fine.g.sub( 0.498 ), fine.r.sub( 0.498 ) ).mul( 1.1 ) ) ), 0 ) ).xyz );
 	return { plaster, stone, wood, glass, lit, snow, ice, cream: plaster( '#e2c3a0' ), white: plaster( '#dfd9cc' ), rose: plaster( '#cf9a86' ), ochre: plaster( '#c79a52' ), grey: plaster( '#a39c90' ), dark: wood( '#5a3219' ), honey: wood( '#8a5226' ), frame: std( lin( '#d8d2c6' ) ), red: std( lin( '#6b1c14' ) ), green: std( lin( '#1f4030' ) ), blue: std( lin( '#20405f' ) ), iron: std( vec3( 0.02 ), { roughness: 0.5, metalness: 0.4 } ), lampG: glowM( [ 1, 0.72, 0.38 ], ( THEME.lamp ?? 1 ) * 5 ) };
 };
-// Zuschauer: einfache Figuren aus Koerper und Kopf
-const crowd = ( list, seed = 4 ) => { const R = makeRandom( seed ), body = new THREE.CapsuleGeometry( 0.24, 0.75, 4, 8 ), head = new THREE.SphereGeometry( 0.15, 10, 8 ), bm = new THREE.InstancedMesh( body, new THREE.MeshStandardNodeMaterial( { roughness: 0.8 } ), list.length ), hm = new THREE.InstancedMesh( head, new THREE.MeshStandardNodeMaterial( { roughness: 0.7 } ), list.length ), cols = [ 0xc8141c, 0x0b52e0, 0xffb61a, 0xf2f5f8, 0x14824a, 0x111216, 0xff7a1a, 0x7a35d6, 0x2fb4f2 ], C = new THREE.Color(), m4 = new THREE.Matrix4(); list.forEach( ( [ x, y, z ], i ) => { const k = 0.9 + R() * 0.2; m4.makeScale( k, k, k ).setPosition( x, y + 0.75 * k, z ); bm.setMatrixAt( i, m4 ); bm.setColorAt( i, C.setHex( cols[ R() * 9 | 0 ] ) ); m4.setPosition( x, y + 1.5 * k, z ); hm.setMatrixAt( i, m4 ); hm.setColorAt( i, C.setHex( R() < 0.4 ? 0xd9a080 : cols[ R() * 9 | 0 ] ) ); } ); for ( const m of [ bm, hm ] ) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add( m ); } };
 const streetLamp = ( k, M, s, u, h = 3.6, pts ) => { const x = centerX( s ) + u, y = groundAt( s, u ); k.frame( x, y, - s ); k.add( M.iron, new THREE.CylinderGeometry( 0.05, 0.08, h, 8 ), 0, h / 2, 0 ); k.box( M.lampG, 0.28, 0.42, 0.28, 0, h + 0.2, 0 ); k.box( M.iron, 0.4, 0.06, 0.4, 0, h + 0.45, 0 ); k.box( M.snow, 0.42, 0.12, 0.42, 0, h + 0.53, 0 ); pts?.push( [ x, y + h + 0.2, - s ] ); };
 const chevrons = ( k, s0, s1, sd, dir, off = 0.15 ) => { const [ c, g ] = canvas( 256, 160 ); g.fillStyle = '#e8481a'; g.fillRect( 0, 0, 256, 160 ); g.strokeStyle = '#fff'; g.lineWidth = 20; for ( const x of [ 70, 128, 186 ] ) { g.beginPath(); g.moveTo( x + dir * 20, 30 ); g.lineTo( x - dir * 20, 80 ); g.lineTo( x + dir * 20, 130 ); g.stroke(); } const t = new THREE.CanvasTexture( c ); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: 0.6 } ); m.colorNode = texture( t, uv() ).rgb; m.emissiveNode = m.colorNode.mul( 0.25 ); for ( let s = s0; s < s1; s += 9 ) { const u = sd * ( halfWidth( s ) + off ); k.frame( centerX( s ) + u, groundAt( s, u ), - s, sd * 0.5 - laneYaw( s ) ); k.add( m, new THREE.PlaneGeometry( 1.5, 0.95 ), 0, 1.75, 0 ); } };
 
@@ -1162,7 +1160,8 @@ function buildNight() {
 	const k = new Kit(), M = { iron: std( vec3( 0.02 ), { roughness: 0.5, metalness: 0.4 } ) }, spots = []; for ( let s = 20, i = 0; s < RUN1 + 60; s += 52, i ++ ) spots.push( [ s, i % 2 ? - 1 : 1, 13 ] );
 	for ( let i = 0; i < spots.length; i += 4 ) { floods( k, M, spots.slice( i, i + 4 ), [ 0.85, 1.0, 1.1 ] ); k.flush(); }
 	// Zuschauer saeumen nur die letzten Meter und den Zielraum
-	const R = makeRandom( 12 ), ppl = []; for ( const sd of [ - 1, 1 ] ) for ( let s = RUN1 - 70; s < RUN1 + 80; s += 0.75 ) for ( let r = 0; r < 2; r ++ ) if ( R() < 0.62 && Math.abs( s - RUN1 ) > 5 ) { const u = sd * ( halfWidth( s ) + 2.6 + r * 1.1 + R() * 0.4 ); ppl.push( [ centerX( s ) + u, groundAt( s, u ), - s ] ); } crowd( ppl );
+	const R = makeRandom( 12 ), ppl = []; for ( const sd of [ - 1, 1 ] ) for ( let s = RUN1 - 70; s < RUN1 + 80; s += 0.75 ) for ( let r = 0; r < 2; r ++ ) if ( R() < 0.62 && Math.abs( s - RUN1 ) > 5 ) { const u = sd * ( halfWidth( s ) + 2.6 + r * 1.1 + R() * 0.4 ); ppl.push( fanSpot( R, s, u, r ) ); }
+	addFans( ppl, 12 ); addFlags( fanFlags() );
 }
 
 // ===== 34-wolken.js =====
@@ -1285,6 +1284,9 @@ function addFlags( list ) {
 	const fi = varying( fl.x ), i = floor( fi.add( 0.5 ) ), col = texture( tex, vec2( uv().x.mul( 0.98 ).add( 0.01 ).add( i.mod( 4 ) ).div( 4 ), uv().y.mul( 0.98 ).add( 0.01 ).add( floor( i.div( 4 ) ).oneMinus() ).div( 2 ) ) ).rgb; cm.colorNode = col.mul( varying( cos( ph ) ).mul( 0.16 ).add( 0.84 ) ); cm.emissiveNode = col.mul( 0.10 );
 	const pm = new THREE.MeshStandardNodeMaterial( { roughness: 0.5 } ); pm.colorNode = vec3( 0.55 ); place( g0.add( vec3( 0, 0.55, 0 ) ), pm ); make( cloth, cm ); make( pole, pm );
 }
+// Platz und Haltung eines Fans: Blick zur Piste, etwas bergauf, den Fahrern entgegen
+const fanSpot = ( R, s, u, row ) => { const q = R(), sd = Math.sign( u ); return [ centerX( s ) + u, groundAt( s, u ) - 0.03, - s, sd * ( Math.PI / 2 + 0.45 + ( R() - 0.5 ) * 0.7 ), q < 0.17 ? 0 : q < 0.40 ? 1 : q < 0.62 ? 2 : q < 0.72 ? 3 : q < 0.83 ? 4 : 5, row ]; };
+const fanFlags = () => fanCrowd.filter( f => f.pose === 3 ).map( ( f, i ) => ( { ...f, flag: i * 5 % 8 } ) );
 
 // ===== 36-streif.js =====
 // ---------- Streif: blaue Linien im Schnee, Fanraenge an den Spruengen und im Ziel ----------
@@ -1300,11 +1302,9 @@ function buildStreif() {
 	const R = makeRandom( 21 ), list = [], inNet = ( s, sd ) => NETS.some( n => n[ 2 ] === sd && s > n[ 0 ] + 0.5 && s < n[ 1 ] - 0.5 );
 	for ( const [ a, b, rows, full ] of THEME.fans ) for ( const sd of [ - 1, 1 ] ) for ( let r = 0; r < rows; r ++ ) for ( let s = a + R(); s < b; s += 0.70 + R() * 0.40 ) {
 		if ( R() > full * ( 1 - r * 0.12 ) || ! inNet( s, sd ) || Math.abs( s - RUN1 ) < 7 || Math.abs( s - 4 ) < 8 ) continue;
-		const u = sd * ( halfWidth( s ) + 2.75 + r * 0.92 + R() * 0.35 ), x = centerX( s ) + u, q = R(), pose = q < 0.17 ? 0 : q < 0.40 ? 1 : q < 0.62 ? 2 : q < 0.72 ? 3 : q < 0.83 ? 4 : 5;
-		// Blick zur Piste, etwas bergauf, den Fahrern entgegen
-		list.push( [ x, groundAt( s, u ) - 0.03, - s, ( sd > 0 ? Math.PI / 2 : - Math.PI / 2 ) + sd * ( 0.45 + ( R() - 0.5 ) * 0.7 ), pose, r ] );
+		list.push( fanSpot( R, s, sd * ( halfWidth( s ) + 2.75 + r * 0.92 + R() * 0.35 ), r ) );
 	}
-	addFans( MOBILE ? list.filter( ( _, i ) => i % 3 ) : list ); addFlags( fanCrowd.filter( f => f.pose === 3 ).map( ( f, i ) => ( { ...f, flag: i * 5 % 8 } ) ) );
+	addFans( MOBILE ? list.filter( ( _, i ) => i % 3 ) : list ); addFlags( fanFlags() );
 }
 
 // ===== 40-fahrer.js =====
@@ -2381,7 +2381,7 @@ async function start() {
 
 	// ---------- Groesse und automatische Aufloesung ----------
 	// scale = gerechnete Pixel je CSS-Pixel; out = Pixel der Leinwand je CSS-Pixel
-	let scale = MOBILE ? 1.0 : 1.2, out = 1, warm = 4;
+	let scale = SCALE_CAP[ GFX.level ] * 0.95, out = 1, warm = 4;
 	const resize = () => { const w = innerWidth, h = innerHeight; if ( ! w || ! h ) return; camera.aspect = w / h; frameView(); camera.updateProjectionMatrix(); out = Math.min( devicePixelRatio, Math.max( 1, Math.sqrt( ( MOBILE ? 1.9e6 : 3.6e6 ) / ( w * h ) ) ) ); renderer.setPixelRatio( out ); renderer.setSize( w, h ); setScale( scale ); };
 	const setScale = s => { scale = clampN( s, GFX.level ? 0.75 : 0.6, Math.min( out, SCALE_CAP[ GFX.level ] ) ); pipeline.setScale( scale / out ); };
 	const tuner = makeTuner( () => scale, s => setScale( s ) );

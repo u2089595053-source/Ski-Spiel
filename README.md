@@ -1,6 +1,6 @@
 # Ski-Spiel
 
-3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 6**. Vier Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom). Offen: Look der Slalomstangen, Vorschläge in `entwuerfe/etappe-6-stangen.jpg`.
+3D-Rennskispiel im Browser (Three.js 0.188.0). Stand: **Etappe 6**. Vier Strecken, Wahl im Hauptmenü: Steilklamm (Abfahrt), Wengen (Dorfabfahrt), Adelboden (Riesenslalom ins Wolkenmeer), Schladming (Nachtslalom).
 
 - Spielen: `dist/index.html` (eine Datei, Three.js kommt vom CDN)
 - Bauen: `node tools/build.mjs` fügt `src/` und `assets/` zusammen

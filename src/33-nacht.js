@@ -10,9 +10,10 @@ function addPoles( list ) {
 	list.forEach( ( { s, u, side }, i ) => { const x = centerX( s ) + u, g = new THREE.Group(); make( g, i ); g.position.set( x, groundAt( s, u ), - s ); g.rotation.order = 'YXZ'; scene.add( g ); poles.push( { g, x, s, side, a: 0, v: 0 } ); } );
 	pools.forEach( ( l, c ) => { const k = new Kit(), m = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending } ), r = length( uv().sub( 0.5 ) ).mul( 2 ); m.colorNode = V( ...cs[ c ] ).mul( pow( smoothstep( 1, 0, r ), 2.2 ).mul( 0.34 ) ); for ( const i of l ) { const { s, u } = list[ i ], x = centerX( s ) + u, g = new THREE.PlaneGeometry( 5, 5, 6, 6 ).rotateX( - Math.PI / 2 ), p = g.attributes.position; for ( let n = 0; n < p.count; n ++ ) p.setY( n, groundHeight( x + p.getX( n ), s - p.getZ( n ) ) + 0.05 ); k.frame( x, 0, - s ); k.add( m, g ); } k.flush( false ); halos( l.map( i => { const { s, u } = list[ i ]; return [ centerX( s ) + u, groundAt( s, u ) + 1, - s ]; } ), cs[ c ], 2.6, 0.28 ); } );
 }
+const bumpPoles = ( p, own = false ) => { if ( ! p.air ) for ( const q of poles ) if ( Math.abs( p.s - q.s ) < 0.9 && Math.abs( p.x - q.x ) < 0.62 && q.a < 0.3 ) { q.v = 9; if ( own ) cue( 'stange' ); } };
 function stepPoles( dt, p ) {
+	bumpPoles( p, true );
 	for ( const q of poles ) {
-		if ( ! p.air && Math.abs( p.s - q.s ) < 0.9 && Math.abs( p.x - q.x ) < 0.62 && q.a < 0.3 ) { q.v = 9; cue( 'stange' ); }
 		if ( ! q.a && ! q.v ) continue; for ( let n = Math.ceil( dt / 0.008 ), h = dt / ( n || 1 ); n > 0; n -- ) { q.v += ( - 130 * q.a - 7 * q.v ) * h; q.a = Math.min( 1.45, q.a + q.v * h ); } if ( Math.abs( q.a ) + Math.abs( q.v ) < 0.01 ) q.a = q.v = 0; q.g.rotation.x = - q.a;
 	}
 }

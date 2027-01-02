@@ -9,55 +9,62 @@ const MENU_VIEW = { yaw: - 0.75, pitch: 0, zoom: 1.15 }, RIDER_VIEW = { yaw: 2.5
 const held = { left: new Set(), right: new Set(), tuck: new Set(), jump: new Set() }; let jumpEdge = false;
 const press = ( a, src ) => { if ( a === 'jump' && ! held.jump.size ) jumpEdge = true; held[ a ]?.add( src );  }, release = src => { for ( const k in held ) held[ k ].delete( src ); };
 function readInput() {
-	if ( state.bot ) return botInput( state.run );
+	if ( state.bot || window.skiAuto ) return botInput( state.run );
 	const i = { steer: ( held.right.size ? 1 : 0 ) - ( held.left.size ? 1 : 0 ), tuck: held.tuck.size > 0, jump: jumpEdge }; jumpEdge = false; return i;
 }
 function restart( phase = state.bot || window.skiManual ? 'lauf' : 'start' ) { state.run = newRun(); state.race = newRace( phase ); if ( phase !== 'lauf' ) state.run.vs = state.run.vy = 0; state.flash = state.fade = 0; Object.assign( view, phase === 'bereit' ? MENU_VIEW : { yaw: 0, pitch: 0, zoom: 1 } ); state.shown = false; jumpEdge = false; state.last = null; view.ready = false; state.fall = state.air = state.shake = 0; state.tumble = 0; syncState( 1 / 60 ); }
 
-// Physik -> sichtbarer Zustand, einmal je Bild
-function syncState( dt ) {
-	const st = state, p = st.run, k = r => 1 - Math.exp( - dt * r ); st.t += dt; U.time.value = st.t;
-	st.s = p.s; st.v = speedOf( p ); st.pos.set( p.x, p.y, - p.s ); st.vel.set( p.vx, p.vy, - p.vs );
+// Zustand der Fahrt -> Haltung einer Figur
+function poseRider( st, p, dt, g, parts ) {
+	const k = r => 1 - Math.exp( - dt * r ); st.s = p.s; st.v = speedOf( p ); st.pos.set( p.x, p.y, - p.s ); st.vel.set( p.vx, p.vy, - p.vs );
 	st.lean += ( p.lean - st.lean ) * k( 26 ); st.tuck = p.tuck * ( p.crash > 0 ? 0 : 1 ); st.comp = p.comp + vnoise( st.t * 3.1, 1 ) * 0.9 - 0.45; st.air += ( ( p.air && p.airT > 0.05 ? 1 : 0 ) - st.air ) * k( 9 ); st.fall += ( ( p.crash > 0 ? 1 : 0 ) - st.fall ) * k( p.crash > 0 ? 14 : 6 );
 	if ( p.air ) st.airT = p.airT; else st.airT += dt; // Bewegung laeuft beim Landen weich aus
 	const e = 0.4, n = groundNormal( p.x + Math.sin( p.yaw ) * 0.4, p.s + Math.cos( p.yaw ) * 0.4, 1.1 );
 	if ( p.air && p.crash <= 0 ) { const h = Math.hypot( p.vx, p.vs ) || 1, sl = clampN( p.vy / h + 0.12, - 1, 0.5 ), q = V3( - sl * p.vx / h, 1, sl * p.vs / h ).normalize(); st.up.lerp( q, k( 3 ) ).normalize(); } else st.up.lerp( n, k( 18 ) ).normalize();
 	const yaw = p.yaw + st.lean * 0.05; st.fwd.set( Math.sin( yaw ), 0, - Math.cos( yaw ) ); st.fwd.addScaledVector( st.up, - st.fwd.dot( st.up ) ).normalize(); const right = st.fwd.clone().cross( st.up ).normalize();
-	rider.quaternion.setFromRotationMatrix( _mA.makeBasis( right, st.up, st.fwd.clone().negate() ) ); rider.position.copy( st.pos ).addScaledVector( st.up, 0.016 );
+	g.quaternion.setFromRotationMatrix( _mA.makeBasis( right, st.up, st.fwd.clone().negate() ) ); g.position.copy( st.pos ).addScaledVector( st.up, 0.016 );
 	if ( st.fall > 0.01 ) { // Sturz: kippt auf die Seite, rollt und steht am Ende wieder auf
 		const c = p.crash > 0 ? 2.1 - p.crash : 2.1, roll = p.crashSide * st.fall * ( 1.45 + ( p.crash > 0 ? sstep( 0, 1.2, c ) * TAU : 0 ) ), spin = p.crashSide * sstep( 0, 1.5, c ) * 2.6 * st.fall;
-		rider.quaternion.multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 1, 0 ), spin ) ).multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 0, 1 ), - roll ) );
-		rider.position.addScaledVector( st.up, 0.26 * st.fall ).sub( V3( 0, 0.62 * st.fall, 0 ).applyQuaternion( rider.quaternion ) ).addScaledVector( st.up, 0.06 * st.fall );
+		g.quaternion.multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 1, 0 ), spin ) ).multiply( new THREE.Quaternion().setFromAxisAngle( V3( 0, 0, 1 ), - roll ) );
+		g.position.addScaledVector( st.up, 0.26 * st.fall ).sub( V3( 0, 0.62 * st.fall, 0 ).applyQuaternion( g.quaternion ) ).addScaledVector( st.up, 0.06 * st.fall );
 	}
-	const P = solvePose( { lean: st.lean * ( 1 - st.fall ), tuck: st.tuck, comp: st.comp, t: st.t, air: st.air, fall: st.fall, airT: st.airT } ); P.tuck = st.tuck; P.leanV = st.lean * ( 1 - st.fall ); applyPose( P ); rider.updateMatrixWorld( true );
-
-	// Spuren
-	const al = Math.abs( st.lean ), sl = Math.abs( p.slip ), foot = [ P.footL, P.footR ].map( f => f.clone().add( V3( 0, 0, 0.25 ) ).applyMatrix4( rider.matrixWorld ) ), outer = st.lean > 0 ? 0 : 1, down = ! p.air;
-	if ( down && st.last ) foot.forEach( ( f, i ) => {
+	const P = solvePose( { lean: st.lean * ( 1 - st.fall ), tuck: st.tuck, comp: st.comp, t: st.t, air: st.air, fall: st.fall, airT: st.airT } ); P.tuck = st.tuck; P.leanV = st.lean * ( 1 - st.fall ); applyPose( P, parts ); g.updateMatrixWorld( true );
+	return { P, right };
+}
+// Spuren im Schnee und Schneestaub einer Figur
+function trailRider( st, p, dt, { P, right }, g, { stamp = true, dust = 1 } = {} ) {
+	const al = Math.abs( st.lean ), sl = Math.abs( p.slip ), foot = [ P.footL, P.footR ].map( f => f.clone().add( V3( 0, 0, 0.25 ) ).applyMatrix4( g.matrixWorld ) ), outer = st.lean > 0 ? 0 : 1, down = ! p.air;
+	if ( stamp && down && st.last ) foot.forEach( ( f, i ) => {
 		const l = st.last[ i ], d = f.clone().sub( l ); if ( d.length() > 5 ) return; d.y = 0; d.normalize(); const nx = - d.z * 0.25, nz = d.x * 0.25, w = lerp( 0.05, 0.030, al ) + Math.min( 0.12, sl * 0.2 ) + st.fall * 0.08, dep = ( i === outer ? 1 : 0.72 ) * lerp( 0.62, 1, al );
 		const sg = - Math.sign( st.lean ) * al, a = [ 0.25, dep, sg, w ], b = [ - 0.25, dep, sg, w ]; stampBatch.add( [ l.x + nx, l.z + nz, l.x - nx, l.z - nz, f.x + nx, f.z + nz, f.x - nx, f.z - nz ], [ a, b, a, b ] );
 	} );
 	st.last = down ? foot : null;
 	// Schneestaub: Carven, Driften, Landen, Sturz, Tiefschnee
-	const o = foot[ outer ], sd = - Math.sign( st.lean || 1 ), R = Math.random, fast = sstep( 3, 14, st.v ), power = Math.max( sstep( 0.25, 0.9, al ), sstep( 0.10, 0.5, sl ) * 1.15, p.deep * 0.9, st.fall ) * fast, cnt = down ? ( 0.4 * fast + power * 4.2 ) * dt * 60 : 0;
+	const o = foot[ outer ], sd = - Math.sign( st.lean || 1 ), R = Math.random, fast = sstep( 3, 14, st.v ), power = Math.max( sstep( 0.25, 0.9, al ), sstep( 0.10, 0.5, sl ) * 1.15, p.deep * 0.9, st.fall ) * fast, cnt = down ? ( 0.4 * fast + power * 4.2 ) * dt * 60 * dust : 0; if ( ! dust ) return;
 	const puff = ( n, out0, up, size, al2 ) => { for ( let i = 0; i < n; i ++ ) { if ( R() > n - i ) break; const out = ( 1.5 + R() * 4.5 ) * out0, fw = 0.35 + R() * 0.3, j = ( R() - 0.3 ) * 1.1, tr = R() * dt; spray.emit( o.x - st.fwd.x * j - st.vel.x * tr, o.y + 0.05 - st.vel.y * tr, o.z - st.fwd.z * j - st.vel.z * tr, st.vel.x * fw + right.x * sd * out, st.vel.y * fw + 0.5 + R() * up, st.vel.z * fw + right.z * sd * out, size * ( 0.5 + R() ), 0.45 + R() * 0.75, al2, 0 ); } };
 	puff( cnt, 0.25 + power, 2.2 * power, 0.22 + 0.24 * power, 0.16 + 0.55 * Math.min( 1, power ) );
 	for ( let i = 0; i < cnt * 1.3; i ++ ) { if ( R() > cnt * 1.3 - i ) break; const out = ( 1 + R() * 7 ) * power, tr = R() * dt; spray.emit( o.x - st.fwd.x * R() * 0.7 - st.vel.x * tr, o.y + 0.03 - st.vel.y * tr, o.z - st.fwd.z * R() * 0.7 - st.vel.z * tr, st.vel.x * ( 0.5 + R() * 0.35 ) + right.x * sd * out, st.vel.y * 0.6 + 1 + R() * 4 * power, st.vel.z * ( 0.5 + R() * 0.35 ) + right.z * sd * out, 0.012 + R() * R() * 0.035, 0.3 + R() * 0.6, 0.9, 1 ); }
+}
+// Physik -> sichtbarer Zustand, einmal je Bild
+function syncState( dt ) {
+	const st = state, p = st.run; st.t += dt; U.time.value = st.t;
+	const q = poseRider( st, p, dt, rider, riderParts ); trailRider( st, p, dt, q, rider ); const R = Math.random;
 	for ( const ev of p.events ) if ( ev === 'land' ) { cue( 'land', Math.min( 1, p.impact / 9 ) ); st.shake = Math.min( 1, p.impact / 9 ); for ( let i = 0; i < 26; i ++ ) { const a = R() * TAU, q = 1 + R() * 3.5; spray.emit( st.pos.x + Math.cos( a ) * 0.3, st.pos.y + 0.05, st.pos.z + Math.sin( a ) * 0.3, st.vel.x * 0.55 + Math.cos( a ) * q, st.vel.y * 0.5 + 0.6 + R() * 2, st.vel.z * 0.55 + Math.sin( a ) * q, 0.3 + R() * 0.5, 0.5 + R() * 0.7, 0.55, 0 ); } } else if ( ev === 'crash' ) { st.shake = 1; cue( 'crash' ); }
 	p.events.length = 0; st.shake *= Math.exp( - dt * 5 );
 	spray.step( dt ); U.rider.value.copy( st.pos ); U.speed.value = st.v; U.wind.value.copy( st.vel ); updateTreeLod( st.s ); stepPoles( dt, p );
 	st.fade = Math.min( 1, st.fade + dt * 4 ); st.flash = Math.max( 0, st.flash - dt ); camStep( dt );
 }
 let acc = 0;
-function advance( dt ) { acc = Math.min( acc + dt, 0.1 ); let n = 0; while ( acc >= STEP ) { raceTick(); acc -= STEP; n ++; } if ( n ) { if ( state.bot && state.race.phase === 'ziel' ) restart(); else syncState( n * STEP ); } return n * STEP; }
+let live = null; // laufender Mehrspieler, siehe 59-live.js
+function advance( dt ) { acc = Math.min( acc + dt, live?.racing ? 0.5 : 0.1 ); let n = 0; while ( acc >= STEP ) { raceTick(); acc -= STEP; n ++; } if ( n ) { if ( state.bot && state.race.phase === 'ziel' ) restart(); else syncState( n * STEP ); } return n * STEP; }
 // Ein Takt Rennen: bereit -> start (Countdown) -> lauf -> ziel
 function raceTick() {
 	const r = state.race, p = state.run;
 	if ( r.phase === 'bereit' ) return;
-	if ( r.phase === 'start' ) { jumpEdge = false; const n = Math.ceil( r.wait / COUNT ); if ( n !== r.said ) { r.said = n; cue( 'tick' ); } r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; cue( 'los' ); Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
+	if ( r.phase === 'start' ) { jumpEdge = false; const n = Math.ceil( r.wait / COUNT ); if ( n !== r.said && n < 4 ) { r.said = n; cue( 'tick' ); } r.wait -= STEP; if ( r.wait > 0 ) return; r.phase = 'lauf'; if ( r.wait < - 0.25 ) r.time = - r.wait; cue( 'los' ); Object.assign( p, { vs: 6, vy: - 6 * slopeAt( p.s ) } ); } // Abstoss aus dem Starttor
 	const s0 = p.s, x0 = p.x; physicsStep( p, r.phase === 'ziel' ? finishInput( r, p ) : readInput() ); raceStep( r, p, s0, x0 );
 	if ( r.phase === 'ziel' ) r.after = ( r.after ?? 0 ) + STEP;
-	for ( const e of r.events ) { cue( e.type ); if ( e.type === 'verpasst' ) state.flash = 1.6; } r.events.length = 0;
+	for ( const e of r.events ) { cue( e.type ); if ( e.type === 'ziel' && live?.racing ) live.finish( r ); if ( e.type === 'verpasst' ) state.flash = 1.6; } r.events.length = 0;
 }
 
 // ---------- Kamera ----------
@@ -87,7 +94,7 @@ function applyCamera() {
 const bytes = id => { const b = atob( ui( id ).textContent.trim() ), a = new Uint8Array( b.length ); for ( let i = 0; i < b.length; i ++ ) a[ i ] = b.charCodeAt( i ); ui( id ).remove(); return a; };
 async function start() {
 	const tell = async t => { ui( 'loadText' ).textContent = t; await new Promise( r => setTimeout( r, 20 ) ); };
-	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: location.hash === '#webgl' } );
+	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: location.hash === '#webgl' || !! window.skiWebGL } );
 	await renderer.init(); ui( 'stage' ).appendChild( renderer.domElement );
 	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = THEME.exposure;
 	const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
@@ -183,7 +190,7 @@ async function start() {
 		weather(); placeSun( state.s ); blurAmount.value = moved ? 0.85 * STEP / moved : 0;
 		tracks();
 		renderRiderShadow( renderer, scene, state.pos.clone().addScaledVector( state.up, 0.62 ).add( V3( state.up.x, 0, 0 ) ) );
-		pipeline.frame(); if ( FX.mirror && drawn ) mirror();
+		if ( ghosts.size ) drawGhosts( renderer, camera, innerWidth, innerHeight ); pipeline.frame(); if ( FX.mirror && drawn ) mirror();
 		renderer.setRenderTarget( target ); pipeline.render(); if ( ! drawn ) { drawn = true; if ( FX.rays ) pipeline.rebuild(); } renderer.setRenderTarget( null ); ui( 'fade' ).style.opacity = 1 - state.fade; hud();
 	};
 
@@ -194,7 +201,7 @@ async function start() {
 	let phase = '';
 	const hud = () => {
 		const r = state.race; put( 'speed', String( Math.round( state.v * 3.6 ) ) ); put( 'time', clock( r.time ) ); put( 'missed', state.flash > 0 ? `Tor verpasst  +${ PENALTY } s` : r.missed ? `${ r.missed } ${ r.missed === 1 ? 'Tor' : 'Tore' } verpasst` : '' ); ui( 'missed' ).classList.toggle( 'hot', state.flash > 0 );
-		put( 'count', r.phase === 'start' ? String( Math.ceil( r.wait / COUNT ) ) : r.phase === 'lauf' && r.time < 0.8 && ! state.bot ? 'Los!' : '' );
+		put( 'count', r.phase === 'start' ? r.wait > 3 * COUNT ? '' : String( Math.ceil( r.wait / COUNT ) ) : r.phase === 'lauf' && r.time < 0.8 && ! state.bot ? 'Los!' : '' );
 		if ( r.phase !== phase ) { phase = r.phase; document.body.dataset.phase = phase; frameView(); if ( phase === 'bereit' ) put( 'bestStart', best() ? `Bestzeit ${ clock( best() ) }` : '' ); }
 		if ( r.phase !== 'ziel' || state.shown || r.after < 1.8 || state.bot ) { document.body.classList.toggle( 'done', state.shown ); return; }
 		state.shown = true; const t = totalTime( r ), old = best(), top = ! old || t < old; let place; [ scores, place ] = addScore( scores, { t: Math.round( t * 1000 ) / 1000, m: r.missed, d: Date.now() } ); store.set( KEY, JSON.stringify( scores ) ); ui( 'topFive' ).innerHTML = board( 5, place );
@@ -208,25 +215,25 @@ async function start() {
 	el.addEventListener( 'pointermove', e => { if ( ! state.paused && panel !== 'fahrer' ) return; const p = pts.get( e.pointerId ); if ( ! p ) return; const dx = e.clientX - p[ 0 ], dy = e.clientY - p[ 1 ]; p[ 0 ] = e.clientX; p[ 1 ] = e.clientY; if ( pts.size === 1 ) { view.yaw -= dx * 0.006; view.pitch = clampN( view.pitch + dy * 0.004, - 0.5, 1.1 ); } else if ( pts.size === 2 ) { const [ a, b ] = [ ...pts.values() ], d = Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ); if ( pinch ) view.zoom = clampN( view.zoom * pinch / d, 0.35, 3 ); pinch = d; } } );
 	for ( const t of [ 'pointerup', 'pointercancel' ] ) el.addEventListener( t, e => { pts.delete( e.pointerId ); pinch = 0; } );
 	el.addEventListener( 'wheel', e => { e.preventDefault(); view.zoom = clampN( view.zoom * Math.exp( e.deltaY * 0.001 ), 0.35, 3 ); }, { passive: false } );
-	const pause = on => { if ( ( on ?? ! state.paused ) && ! bench && ! [ 'start', 'lauf' ].includes( state.race.phase ) && ! window.skiManual ) return; state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); openPanel( '' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
+	const pause = on => { if ( ( on ?? ! state.paused ) && ! bench && ! [ 'start', 'lauf' ].includes( state.race.phase ) && ! window.skiManual ) return; if ( live?.on && on && document.hidden ) return; state.paused = on ?? ! state.paused; document.body.classList.toggle( 'paused', state.paused ); openPanel( '' ); for ( const k in held ) held[ k ].clear(); if ( ! state.paused ) resetView(); };
 	const resetView = () => Object.assign( view, panel === 'fahrer' ? RIDER_VIEW : state.race.phase === 'bereit' ? MENU_VIEW : { yaw: 0, pitch: 0, zoom: 1 } );
-	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); }; ui( 'quit' ).onclick = () => { pause( false ); restart( 'bereit' ); }; ui( 'toMenu' ).onclick = () => restart( 'bereit' ); ui( 'go' ).onclick = ui( 'again' ).onclick = () => { switchLevel(); restart(); };
+	ui( 'pause' ).onclick = () => pause(); ui( 'resume' ).onclick = () => pause( false ); ui( 'restart' ).onclick = () => { restart(); pause( false ); }; ui( 'quit' ).onclick = () => { pause( false ); live.end(); restart( 'bereit' ); }; ui( 'toMenu' ).onclick = () => restart( 'bereit' ); ui( 'go' ).onclick = ui( 'again' ).onclick = () => { switchLevel(); restart(); };
 	// ---------- Streckenwahl: merkt sich die Strecke und laedt die Seite damit neu ----------
 	document.title = `${ THEME.name ?? 'Entwurf' } | Abendfahrt`; put( 'trackName', THEME.name ?? '' ); put( 'hint', THEME.hint ?? '' ); put( 'boardNote', `${ THEME.name }, mit Strafzeit. Gespeichert nur auf diesem Gerät.` );
 	ui( 'tracks' ).innerHTML = Object.entries( THEMES ).filter( ( [ , t ] ) => t.kind ).map( ( [ k, t ] ) => `<button data-track="${ k }" aria-pressed="${ k === TRACK }"${ t.soon ? ' disabled' : '' }>${ t.name }<small>${ t.soon ? 'folgt noch' : t.kind }</small></button>` ).join( '' );
-	ui( 'tracks' ).onclick = e => { const k = e.target.closest( '[data-track]' )?.dataset.track; if ( ! k || k === TRACK ) return; store.set( 'ski.strecke', k ); if ( store.get( 'ski.strecke' ) !== k || THEMES[ location.hash.slice( 1 ) ] ) location.hash = k; ui( 'loadText' ).textContent = `${ THEMES[ k ].name } wird geladen`; document.body.classList.remove( 'ready' ); setTimeout( () => location.reload(), 60 ); };
+	ui( 'tracks' ).onclick = e => { const k = e.target.closest( '[data-track]' )?.dataset.track; if ( k && k !== TRACK ) toTrack( k ); }; const toTrack = k => { store.set( 'ski.strecke', k ); if ( store.get( 'ski.strecke' ) !== k || THEMES[ location.hash.slice( 1 ) ] ) location.hash = k; ui( 'loadText' ).textContent = `${ THEMES[ k ].name } wird geladen`; document.body.classList.remove( 'ready' ); setTimeout( () => location.reload(), 60 ); };
 	// ---------- Menueseiten ----------
 	const PARENT = { gfx: 'einst', tasten: 'einst' }; let waiting = null;
 	const openPanel = name => {
 		const was = panel; if ( was === name ) return; panel = name; waiting = null; if ( name ) document.body.dataset.panel = name; else delete document.body.dataset.panel; PAGES[ name ]?.(); const el = name && document.querySelector( `[data-view=${ name }]` ); if ( el ) el.scrollTop = 0;
 		if ( name === 'fahrer' || was === 'fahrer' ) resetView(); frameView();
-	}, back = () => openPanel( PARENT[ panel ] ?? '' );
+	}, back = () => { if ( panel === 'live' && live.on ) return; openPanel( PARENT[ panel ] ?? ( live.on && state.race.phase === 'bereit' ? 'live' : '' ) ); };
 	document.querySelectorAll( '[data-open]' ).forEach( b => b.addEventListener( 'click', () => openPanel( b.dataset.open ) ) ); document.querySelectorAll( '.back' ).forEach( b => b.addEventListener( 'click', back ) );
 	const buttons = ( id, sel, f ) => ui( id ).addEventListener( 'click', e => { const b = e.target.closest( `[data-${ sel }]` ); if ( b ) { const v = b.dataset[ sel ]; f( v, b ); ui( id ).querySelector( `[data-${ sel }="${ v }"]` )?.focus(); } } );
 	// Fahrer-Editor: Farben als Zahlen 0xRRGGBB
 	const PALETTE = [ 0xf2f5f8, 0x8b93a3, 0x3a3f4a, 0x111216, 0xd4121c, 0x8c1230, 0xff7a1a, 0xffc61a, 0x9fd62a, 0x14824a, 0x19b8a6, 0x2fb4f2, 0x0b52e0, 0x0b1a3a, 0x7a35d6, 0xf0569c ], hex = c => '#' + c.toString( 16 ).padStart( 6, '0' );
 	const suit = Object.fromEntries( SUIT_PARTS.map( ( [ k ] ) => [ k, OUTFITS[ 0 ][ k ] ] ) ), saved = loadJson( 'ski.fahrer' ); for ( const k in suit ) if ( Number.isInteger( saved?.[ k ] ) && saved[ k ] >= 0 && saved[ k ] <= 0xffffff ) suit[ k ] = saved[ k ]; setColors( suit );
-	let part = 'a'; const wear = () => { setColors( suit ); store.set( 'ski.fahrer', JSON.stringify( suit ) ); showSuit(); };
+	let part = 'a'; const wear = () => { setColors( suit ); store.set( 'ski.fahrer', JSON.stringify( suit ) ); showSuit(); live?.dress(); };
 	const showSuit = () => {
 		ui( 'presets' ).innerHTML = OUTFITS.map( ( o, i ) => `<button data-preset="${ i }" aria-pressed="${ SUIT_PARTS.every( ( [ k ] ) => o[ k ] === suit[ k ] ) }">${ o.name }</button>` ).join( '' );
 		ui( 'parts' ).innerHTML = SUIT_PARTS.map( ( [ k, n ] ) => `<button data-part="${ k }" aria-pressed="${ k === part }"><i style="background:${ hex( suit[ k ] ) }"></i>${ n }</button>` ).join( '' );
@@ -266,12 +273,12 @@ async function start() {
 	const wake = () => { try { if ( ! sound ) { const C = window.AudioContext || window.webkitAudioContext; if ( ! C ) return; try { if ( navigator.audioSession ) navigator.audioSession.type = 'ambient'; } catch { /* nur Safari: andere Musik-Apps duerfen weiterlaufen */ } sound = makeSound( new C( { latencyHint: 'interactive' } ) ); showVolume(); player = makePlayer( sound.ctx, sound.ctx.destination, () => showMusic() ); player.ready.then( saveMusic ); } if ( sound.ctx.state !== 'running' ) sound.ctx.resume().catch( () => {} ); if ( music.on && ! player.playing ) player.on( true ); } catch ( e ) { console.warn( 'Ton nicht verfuegbar', e ); } };
 	for ( const t of [ 'pointerup', 'click', 'keydown' ] ) addEventListener( t, wake, { capture: true } );
 	const hear = () => { if ( ! sound || sound.ctx.state !== 'running' ) return; const p = state.run; sound.frame( { v: state.v, edge: p.edge, slip: p.slip, ice: pisteIce( p.x - centerX( p.s ), p.s ), deep: p.deep, fall: state.fall, air: p.air, on: ! state.paused && ! bench } ); };
-	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, einst: () => { showVolume(); showMusic(); }, tasten: () => { put( 'bindNote', '' ); from = null; showPads(); showMap(); showBinds(); } };
+	const PAGES = { fahrer: showSuit, zeiten: () => { sure = false; showScores(); }, live: () => live?.render(), einst: () => { showVolume(); showMusic(); }, tasten: () => { put( 'bindNote', '' ); from = null; showPads(); showMap(); showBinds(); } };
 	addEventListener( 'keydown', e => {
-		if ( waiting ) { capture( e ); return; } if ( e.metaKey || e.ctrlKey && ! actionOf( keys, e.code ) ) return; const a = actionOf( keys, e.code );
+		if ( waiting ) { capture( e ); return; } if ( e.target.matches?.( 'input:not([type=range])' ) && e.code !== 'Escape' ) return; if ( e.metaKey || e.ctrlKey && ! actionOf( keys, e.code ) ) return; const a = actionOf( keys, e.code );
 		if ( panel ) { if ( e.code === 'Escape' || a === 'pause' ) { e.preventDefault(); back(); } return; }
-		if ( e.code === 'Enter' && ! e.repeat && ! state.paused && e.target.tagName !== 'BUTTON' && ( state.race.phase === 'bereit' || state.shown ) ) { switchLevel(); restart(); return; }
-		if ( ! a || state.paused && a !== 'pause' && a !== 'restart' ) return; if ( state.race.phase === 'bereit' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { restart(); pause( false ); } else press( a, e.code );
+		if ( e.code === 'Enter' && ! e.repeat && ! state.paused && e.target.tagName !== 'BUTTON' && ! live.on && ( state.race.phase === 'bereit' || state.shown ) ) { switchLevel(); restart(); return; }
+		if ( ! a || state.paused && a !== 'pause' && a !== 'restart' ) return; if ( state.race.phase === 'bereit' ) return; e.preventDefault(); if ( e.repeat ) return; if ( a === 'pause' ) pause(); else if ( a === 'restart' ) { if ( live.on ) return; restart(); pause( false ); } else press( a, e.code );
 	} );
 	addEventListener( 'keyup', e => release( e.code ) ); addEventListener( 'blur', () => { for ( const k in held ) held[ k ].clear(); } );
 	// Touch: ein Finger darf von links nach rechts rutschen, mehrere Finger gleichzeitig
@@ -300,13 +307,23 @@ async function start() {
 		bench = null; state.bot = false; setScale( b.full < 0.0175 ? Math.max( b.keep, 1.5 ) : b.keep ); tuner.reset(); warm = 3; document.body.classList.remove( 'bench' ); ui( 'result' ).textContent = `${ backend }, ${ innerWidth }×${ innerHeight }, Pixel ${ devicePixelRatio }, Grafik ${ LEVELS[ GFX.level ] }\n` + b.rows.join( '\n' ); restart( 'bereit' ); openPanel( 'einst' );
 	};
 
+	// ---------- Live-Rennen ----------
+	live = makeLive( { open: openPanel, suit: () => ( { ...suit } ), toTrack, home() { if ( state.race.phase === 'bereit' ) openPanel( '' ); else if ( state.shown || state.paused ) { pause( false ); restart( 'bereit' ); } }, start( lane ) {
+		pause( false ); openPanel( '' ); switchLevel(); state.bot = false; restart( 'start' ); const p = state.run; p.x += lane; p.y = groundHeight( p.x, p.s ); view.ready = false; syncState( 1 / 60 );
+	} } );
+	// Ein Schritt in Echtzeit. Im Live-Rennen gilt die gemeinsame Uhr: wer haengt, verliert Zeit
+	const step = raw => {
+		const dt = Math.min( live.racing ? 0.5 : 0.1, raw ), r = state.race; if ( live.racing ) { if ( r.phase === 'start' ) r.wait = live.wait(); else if ( r.phase === 'lauf' ) r.time += raw - dt; }
+		const m = state.paused && ! live.racing ? 0 : advance( dt ); live.step( dt, camera ); return m;
+	};
+
 	restart( window.skiManual ? 'lauf' : 'bereit' ); await tell( 'Licht wird gesetzt' ); if ( ! window.skiManual ) { draw(); after(); }
-	window.skiDebug = { spray, halfWidth, camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get player() { return player; }, get acts() { return acts; }, course: { gates, end: RUN1, key: KEY }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
-	document.body.classList.add( 'ready' );
+	window.skiDebug = { live, ghosts, addGhost, stepGhosts, dropGhosts, step, hud, spray, halfWidth, camera, state, view, rider, scene, sun, seek( s, act ) { state.bot = true; if ( ! act && state.run.s > s ) restart(); view.old = false; for ( let i = 0; i < 3000 && ( act ? i < s * 60 : state.run.s < s ); i ++ ) { calcVP( vpOld ); if ( act ) state.bot = false; for ( let k = 0; k < 2; k ++ ) physicsStep( state.run, act ? act( state.run, i / 60 ) : readInput() ); moved = 2 * STEP; syncState( moved ); if ( act || state.run.s > s - 24 ) tracks(); else stampBatch.flush(); } view.old = true; }, skip( sec ) { for ( let t = 0; t < sec; t += 0.05 ) advance( 0.05 ); stampBatch.flush(); }, physics: { newRun, physicsStep, crashRun, centerX, groundHeight }, restart, draw, setOutfit, gfx( level, off = {} ) { GFX.mode = 'fest'; GFX.level = level; GFX.off = off; applyGfx(); }, auto: { judge, switchLevel, get wish() { return wish; } }, GFX, FX, scaleTo: setScale, get scale() { return scale; }, suit, get keys() { return keys; }, get sound() { return sound; }, get player() { return player; }, get acts() { return acts; }, course: { gates, end: RUN1, key: KEY }, openPanel, async capture() { const w = innerWidth, h = innerHeight; target ??= new THREE.RenderTarget( w, h ); draw(); const d = await renderer.readRenderTargetPixelsAsync( target, 0, 0, w, h ), [ c, g ] = canvas( w, h ), im = g.createImageData( w, h ), row = d.length / h, gl = backend !== 'WebGPU'; for ( let y = 0; y < h; y ++ ) im.data.set( d.subarray( y * row, y * row + w * 4 ), ( gl ? h - 1 - y : y ) * w * 4 ); g.putImageData( im, 0, 0 ); return c.toDataURL(); }, backend, info: () => renderer.info.render };
+	document.body.classList.add( 'ready' ); live.init();
 	if ( location.hash === '#test' || window.skiManual ) return;
 	let last = performance.now(), frames = 0, mark = last, cpuSum = 0, dts = [];
 	renderer.setAnimationLoop( () => {
-		const now = performance.now(), raw = ( now - last ) / 1000, dt = Math.min( 0.1, raw ); last = now; const c0 = performance.now(); moved = state.paused ? 0 : advance( dt ); draw(); after(); hear(); frames ++; dts.push( raw ); cpuSum += performance.now() - c0;
+		const now = performance.now(), raw = ( now - last ) / 1000; last = now; const c0 = performance.now(); moved = step( raw ); draw(); after(); hear(); frames ++; dts.push( raw ); cpuSum += performance.now() - c0;
 		if ( bench ) { benchStep( raw, performance.now() - c0 ); mark = now; frames = cpuSum = 0; dts = []; return; }
 		if ( now - mark < 1000 ) return;
 		const fps = frames * 1000 / ( now - mark ), steady = steadyFps( dts ); dts = []; frames = 0; mark = now; ui( 'fps' ).innerHTML = `${ Math.round( fps ) } Bilder/s<span> · ${ backend } · ${ LEVELS[ GFX.level ] } · Auflösung ${ scale.toFixed( 2 ) } · ${ ( cpuSum / Math.max( 1, Math.round( fps ) ) ).toFixed( 1 ) } ms</span>`; cpuSum = 0;

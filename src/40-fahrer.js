@@ -100,9 +100,11 @@ const OUTFITS = [
 	{ name: 'All Black', a: 0x111216, b: 0x24262c, c: 0x1a1b20, bib: 0x17181c, num: 0xd9dce2, hat: 0x0e0f12, pom: 0x1d1f24, gear: 0x141519 },
 	{ name: 'Rot', a: 0xc8141c, b: 0x0b1a3a, c: 0xf2f3f5, bib: 0xf2f3f5, num: 0x10131a, hat: 0xd4121c, pom: 0xffffff, gear: 0xc8141c }
 ];
-const SUIT = Object.fromEntries( [ 'a', 'b', 'c', 'bib', 'num', 'hat', 'pom', 'gear' ].map( k => [ k, uniform( new THREE.Color( OUTFITS[ 0 ][ k ] ) ) ] ) );
+const SUIT = Object.fromEntries( [ 'a', 'b', 'c', 'bib', 'num', 'hat', 'pom', 'gear' ].map( k => [ k, uniform( new THREE.Color( OUTFITS[ 0 ][ k ] ) ).onObjectUpdate( ( { object } ) => object.userData.look?.suit[ k ] ) ] ) ); // jede Figur bringt ihre Farben mit
+const makeSuit = c => Object.fromEntries( Object.keys( SUIT ).map( k => [ k, new THREE.Color( c[ k ] ) ] ) ), ownLook = { suit: makeSuit( OUTFITS[ 0 ] ), alpha: 1 };
+const lookAlpha = uniform( 1 ).onObjectUpdate( ( { object } ) => object.userData.look?.alpha ?? 1 ), solid = fract( fract( dot( screenCoordinate.xy, vec2( 0.06711056, 0.00583715 ) ) ).mul( 52.9829189 ) ).lessThan( lookAlpha ); // nahe Mitfahrer werden fein gerastert durchsichtig
 const SUIT_PARTS = [ [ 'a', 'Anzug' ], [ 'b', 'Streifen und Ski' ], [ 'c', 'Helle Flächen' ], [ 'bib', 'Trikot' ], [ 'num', 'Startnummer' ], [ 'hat', 'Mütze' ], [ 'pom', 'Bommel' ], [ 'gear', 'Bindung und Stöcke' ] ];
-function setColors( c ) { for ( const k in SUIT ) SUIT[ k ].value.setHex( c[ k ] ); }
+function setColors( c ) { for ( const k in ownLook.suit ) ownLook.suit[ k ].setHex( c[ k ] ); }
 function setOutfit( i ) { setColors( OUTFITS[ i ] ); }
 
 function makeBibTexture() {
@@ -245,17 +247,17 @@ function buildRider() {
 		box( black, 0.064, 0.018, 0.50, 0.022, - 0.02 ); box( red, 0.066, 0.048, 0.075, 0.052, - 0.245 ); box( metal, 0.05, 0.018, 0.05, 0.082, - 0.235 ); box( red, 0.060, 0.062, 0.095, 0.058, 0.185 ); box( black, 0.046, 0.022, 0.06, 0.098, 0.17 );
 		const b = new THREE.Group(); b.position.y = 0.012; g.add( b ); mesh( bootG, bm, b ); for ( const y of [ 0.105, 0.165, 0.225, 0.268 ] ) { const k = mesh( new THREE.BoxGeometry( 0.050, 0.013, 0.014 ), metal, b ); k.position.set( 0.03, y, - 0.058 - ( y - 0.1 ) * 0.22 ); k.rotation.y = - 0.7; } return g;
 	} );
-	rider.traverse( o => { if ( o.isMesh ) { o.castShadow = false; o.receiveShadow = true; o.layers.enable( 1 ); o.frustumCulled = false; o.material.mrtNode = mrt( { output: vec4( squeeze( output.rgb.max( 0 ) ), 0 ) } ); } } );
+	rider.traverse( o => { if ( o.isMesh ) { o.userData.look = ownLook; o.material.maskNode = solid; o.castShadow = false; o.receiveShadow = true; o.layers.enable( 1 ); o.frustumCulled = false; o.material.mrtNode = mrt( { output: vec4( squeeze( output.rgb.max( 0 ) ), 0 ) } ); } } );
 	riderParts.strap.scale.set( 0.94, 1, 1.07 ); scene.add( rider );
 }
 
-function applyPose( P ) {
-	BONES.forEach( ( [ , a, b, x ], i ) => { const o = riderParts.bones[ i ]; o.position.copy( a( P ) ); frameQuat( o.quaternion, b( P ).clone().sub( a( P ) ), x( P ) ); } );
-	const q = riderParts.head; q.position.copy( P.head ); const x = P.chestX.clone().lerp( V3( 1, 0, 0 ), 0.6 ), up = P.headUp.clone().add( V3( 0, 0, 0.36 ) ); frameQuat( q.quaternion, up, x );
-	[ [ P.footL, 0 ], [ P.footR, 1 ] ].forEach( ( [ f, i ] ) => { const g = riderParts.feet[ i ]; g.position.copy( f ); g.rotation.set( 0, 0, - P.edge ); } );
+function applyPose( P, parts = riderParts ) {
+	BONES.forEach( ( [ , a, b, x ], i ) => { const o = parts.bones[ i ]; o.position.copy( a( P ) ); frameQuat( o.quaternion, b( P ).clone().sub( a( P ) ), x( P ) ); } );
+	const q = parts.head; q.position.copy( P.head ); const x = P.chestX.clone().lerp( V3( 1, 0, 0 ), 0.6 ), up = P.headUp.clone().add( V3( 0, 0, 0.36 ) ); frameQuat( q.quaternion, up, x );
+	[ [ P.footL, 0 ], [ P.footR, 1 ] ].forEach( ( [ f, i ] ) => { const g = parts.feet[ i ]; g.position.copy( f ); g.rotation.set( 0, 0, - P.edge ); } );
 	[ [ P.elL, P.handL, - 1 ], [ P.elR, P.handR, 1 ] ].forEach( ( [ e, h, sd ], i ) => {
-		const d = h.clone().sub( e ).normalize(), g = riderParts.hands[ i ]; g.position.copy( h ).addScaledVector( d, 0.055 ); frameQuat( g.quaternion, d, P.chestX );
-		const pl = riderParts.poles[ i ], dir = V3( sd * lerp( 0.20, 0.10, P.tuck ), lerp( - 0.62, - 0.02, P.tuck ), lerp( 0.72, 1, P.tuck ) ); dir.applyAxisAngle( V3( 0, 0, 1 ), - P.leanV * 0.35 );
+		const d = h.clone().sub( e ).normalize(), g = parts.hands[ i ]; g.position.copy( h ).addScaledVector( d, 0.055 ); frameQuat( g.quaternion, d, P.chestX );
+		const pl = parts.poles[ i ], dir = V3( sd * lerp( 0.20, 0.10, P.tuck ), lerp( - 0.62, - 0.02, P.tuck ), lerp( 0.72, 1, P.tuck ) ); dir.applyAxisAngle( V3( 0, 0, 1 ), - P.leanV * 0.35 );
 		pl.position.copy( g.position ); frameQuat( pl.quaternion, dir.negate(), P.chestX );
 	} );
 }

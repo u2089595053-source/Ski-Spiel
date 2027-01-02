@@ -4,7 +4,7 @@ import {
 	dot, normalize, length, max, min, abs, acos, pow, exp, sin, cos, fract, floor, sqrt, sign, select,
 	positionWorld, positionGeometry, positionLocal, normalWorld, normalWorldGeometry, normalGeometry, cameraPosition, cameraViewMatrix,
 	cameraProjectionMatrix, pass, screenUV, renderOutput, frontFacing, getViewPosition,
-	getScreenPositionFromClip, lightShadowMatrix, fwidth, log2, atan, asin, fog, mrt, output, rtt
+	getScreenPositionFromClip, lightShadowMatrix, screenCoordinate, fwidth, log2, atan, asin, fog, mrt, output, rtt
 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';

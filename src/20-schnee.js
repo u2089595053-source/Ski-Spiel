@@ -3,7 +3,7 @@ const TRACK_SIZE = 30, TRACK_RES = 1024;
 const trackRT = new THREE.RenderTarget( TRACK_RES, TRACK_RES, { depthBuffer: false, generateMipmaps: false } );
 trackRT.texture.wrapS = trackRT.texture.wrapT = THREE.RepeatWrapping;
 const trackScene = new THREE.Scene(), trackCam = new THREE.OrthographicCamera( - 1, 1, 1, - 1, 0, 1 );
-const MAXQ = 24;
+const MAXQ = 64;
 function quadBatch( frag, blending ) {
 	const g = new THREE.BufferGeometry();
 	const p = new THREE.BufferAttribute( new Float32Array( MAXQ * 4 * 3 ), 3 ).setUsage( THREE.DynamicDrawUsage );

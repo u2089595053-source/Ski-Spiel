@@ -86,10 +86,10 @@ function makePipeline( renderer, camera, sun ) {
 			if ( ! FX.blur ) return unsqueeze( colT.sample( suv ).rgb );
 			const vp = viewAt( suv ), w = camWorld.mul( vec4( vp, 1 ) ).xyz, pc = prevVP.mul( vec4( w, 1 ) ), pUV = getScreenPositionFromClip( pc );
 			// Fahrer (Alpha 0) bleibt scharf und faerbt nicht auf den Schnee ab
-			const own = colT.sample( suv ).a, keep = own.mul( smoothstep( 0.4, 2.4, length( w.sub( U.rider ) ) ).mul( 0.75 ).add( 0.25 ) );
+			const own = colT.sample( suv ).a.clamp( 0, 1 )/* additives Leuchten hebt Alpha ueber 1 */, keep = own.mul( smoothstep( 0.4, 2.4, length( w.sub( U.rider ) ) ).mul( 0.75 ).add( 0.25 ) );
 			const v = suv.sub( pUV ).mul( blurAmount ).mul( keep ).toVar(), l = length( v ); v.mulAssign( min( float( 0.055 ).div( l.max( 1e-5 ) ), 1 ) );
 			const j = fract( sin( dot( suv, vec2( 1271.9, 3117.7 ) ) ).mul( 4375.5 ) ).sub( 0.5 ), sum = vec4( colT.sample( suv ).rgb, 1 ).mul( 0.35 ).toVar(), n = FX.blur;
-			for ( let i = 0; i < n; i ++ ) { const t = colT.sample( suv.sub( v.mul( float( i ).add( j ).div( n - 1 ) ) ).clamp( 0.001, 0.999 ) ), g = mix( float( 1 ), t.a, own ); sum.addAssign( vec4( t.rgb, 1 ).mul( g ) ); }
+			for ( let i = 0; i < n; i ++ ) { const t = colT.sample( suv.sub( v.mul( float( i ).add( j ).div( n - 1 ) ) ).clamp( 0.001, 0.999 ) ), g = mix( float( 1 ), t.a.clamp( 0, 1 ), own ); sum.addAssign( vec4( t.rgb, 1 ).mul( g ) ); }
 			return unsqueeze( sum.rgb.div( sum.a ) );
 		};
 		const glow = FX.glow ? bloom( vec4( unsqueeze( colT.rgb ).min( 14 ), 1 ), 0.11, 0.5, 4.5 ) : null; if ( glow ) parts.push( [ glow, 0.5 ] );

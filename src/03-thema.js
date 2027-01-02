@@ -38,6 +38,6 @@ const THEMES = {
 	...( typeof DRAFTS === 'undefined' ? {} : DRAFTS )
 };
 // Welche Strecke: Test, Adresse (#wengen) oder zuletzt gewaehlt. Ein Wechsel laedt die Seite neu
-const TRACK = ( () => { const ok = k => Object.hasOwn( THEMES, k ?? '' ) && ! THEMES[ k ].soon && k; let hash = '', last = null; try { hash = location.hash.slice( 1 ); last = localStorage.getItem( 'ski.strecke' ); } catch { /* ohne Speicher: erste Strecke */ } return ok( globalThis.skiLook ) || ok( hash ) || ok( last ) || 'steilklamm'; } )();
+const TRACK = ( () => { const ok = k => Object.hasOwn( THEMES, k ?? '' ) && ! THEMES[ k ].soon && k; let hash = '', last = null; try { hash = location.hash.slice( 1 ).replace( /^raum=\w+\.?/, '' ); last = localStorage.getItem( 'ski.strecke' ); } catch { /* ohne Speicher: erste Strecke */ } return ok( globalThis.skiLook ) || ok( hash ) || ok( last ) || 'steilklamm'; } )();
 const THEME = TRACK === 'steilklamm' ? THEMES.steilklamm : { kickers: [], nets: [], hazards: [], walls: [], huts: [], rocks: [], gates: [], ...( THEMES[ TRACK ].base ?? {} ), ...THEMES[ TRACK ] };
 SUN.set( ...THEME.sun ).normalize(); SUN_FAR.set( ...THEME.sunFar ).normalize();
